@@ -25,9 +25,18 @@ run "workflows_disabled" {
   }
 
   assert {
-    condition     = datadog_apm_retention_filter.brokerage_demo_orders.filter.query == "env:local AND @order_id:*"
-    error_message = "The APM retention filter must use the selected environment."
+    condition     = datadog_apm_retention_filter.brokerage_demo_orders.filter.query == "env:local AND @order_id:* AND service:(${local.lifecycle_services})"
+    error_message = "The APM retention filter must use the selected environment and only Brokerage lifecycle services."
   }
+  assert {
+    condition = alltrue([
+      datadog_metric_metadata.notification_dead_letter_oldest_unresolved_age.statsd_interval == 10,
+      datadog_metric_metadata.orders_working.statsd_interval == 10,
+      datadog_metric_metadata.orders_unfilled_quantity.statsd_interval == 10,
+    ])
+    error_message = "DogStatsD gauge metadata must preserve the observed 10-second flush interval."
+  }
+
 }
 
 run "workflows_enabled" {
@@ -65,8 +74,8 @@ run "workflows_enabled" {
   }
 
   assert {
-    condition     = datadog_apm_retention_filter.brokerage_demo_orders.filter.query == "env:demo AND @order_id:*"
-    error_message = "The APM retention filter must use the selected environment."
+    condition     = datadog_apm_retention_filter.brokerage_demo_orders.filter.query == "env:demo AND @order_id:* AND service:(${local.lifecycle_services})"
+    error_message = "The APM retention filter must use the selected environment and only Brokerage lifecycle services."
   }
 }
 

@@ -122,6 +122,7 @@ export class BrokerageDemoStack extends cdk.Stack {
         tagSpecifications: [
           { resourceType: "instance", tags: nodeResourceTags },
           { resourceType: "volume", tags: nodeResourceTags },
+          { resourceType: "network-interface", tags: nodeResourceTags },
         ],
       },
     });
@@ -183,11 +184,12 @@ export class BrokerageDemoStack extends cdk.Stack {
           Action: ["sts:AssumeRole", "sts:TagSession"],
           Condition: {
             StringEquals: {
-              "aws:SourceAccount": this.account,
+              // EKS Pod Identity guarantees these request session tags:
+              // https://docs.aws.amazon.com/eks/latest/userguide/pod-id-role.html
+              "aws:RequestTag/eks-cluster-arn": cluster.clusterArn,
               "aws:RequestTag/kubernetes-namespace": "kube-system",
               "aws:RequestTag/kubernetes-service-account": "aws-node",
             },
-            ArnEquals: { "aws:SourceArn": cluster.clusterArn },
           },
         }],
       },
@@ -211,7 +213,10 @@ export class BrokerageDemoStack extends cdk.Stack {
         // Strict mode requires policies for every system endpoint, including DNS.
         // Isolate application workloads with explicit default-deny policies while
         // leaving the managed system namespaces operational during migration.
-        env: { NETWORK_POLICY_ENFORCING_MODE: "standard" },
+        env: {
+          NETWORK_POLICY_ENFORCING_MODE: "standard",
+          ADDITIONAL_ENI_TAGS: JSON.stringify(projectTags),
+        },
       }),
     });
     vpcCniAddon.addResourceDependency(cniPodIdentity);
@@ -227,8 +232,11 @@ export class BrokerageDemoStack extends cdk.Stack {
     // EKS and CDK provider functions create these log groups outside CloudFormation,
     // so stack tags do not propagate. Reconcile the real groups, including existing
     // deployments, rather than trying to create colliding named LogGroup resources.
+    // Core CDK providers (for example default-SG restriction) can emit a generic
+    // CfnResource rather than lambda.CfnFunction; both create real Lambda logs.
     const providerFunctions = this.node.findAll().filter(
-      (node): node is lambda.CfnFunction => node instanceof lambda.CfnFunction,
+      (node): node is cdk.CfnResource => node instanceof cdk.CfnResource
+        && node.cfnResourceType === "AWS::Lambda::Function",
     );
     const serviceLogGroupNames = [
       "/aws/eks/brokerage-demo/cluster",

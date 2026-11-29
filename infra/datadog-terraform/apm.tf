@@ -6,6 +6,6 @@ resource "datadog_apm_retention_filter" "brokerage_demo_orders" {
   trace_rate  = "1.0"
 
   filter {
-    query = "env:${var.environment} AND @order_id:*"
+    query = "env:${var.environment} AND @order_id:* AND service:(${local.lifecycle_services})"
   }
 }
