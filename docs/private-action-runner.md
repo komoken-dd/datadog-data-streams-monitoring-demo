@@ -80,6 +80,11 @@ only the operator credential into the runner Secret and mounts it read-only;
 keep this matched to the selected cluster. Do not put token values in Terraform
 or workflow parameters.
 
+In the Connection's request headers, map `Authorization` to
+`{{ Authorization }}`: the credential file already includes the `Bearer ` prefix,
+and Token Auth does not add token headers automatically. See
+https://docs.datadoghq.com/actions/connections/http/.
+
 | Suggested name | Base URL | Terraform variable | Used by |
 |---|---|---|---|
 | `brokerage-demo-simulator` | `http://order-flow-simulator.brokerage-demo.svc.cluster.local:8080` | `simulator_connection_id` | ベースラインに戻す, 注文フロー停止, 寄付き集中, 材料による売り殺到 |

@@ -1,9 +1,8 @@
 # Audit remediation status
 
-Validation date: 2026-11-25. Final source review: 2026-11-26.
-These changes are implemented in the audit remediation branch.
-They have **not** been deployed to an existing demo environment. Existing Issues
-remain open pending review and deployment verification.
+Validation date: 2026-11-29. Release **v0.3.0** is deployed to the
+`brokerage-demo` EKS cluster and reports to **sandbox-komoken**.
+All ten applications are Ready with the release's attested, digest-pinned images.
 
 ## Issue coverage
 
@@ -23,7 +22,7 @@ Issue numbers refer to `komoken-dd/datadog-data-streams-monitoring-demo`.
 | #28 | Writer-schema fingerprint framing with immutable legacy-v1 readers | Actual Avro bytes, evolution, malformed/unknown writer rejection |
 | #29 | Required reusable validation before image release | Java, PostgreSQL/Kafka, dependency/image, secret, Helm, CDK and Terraform checks defined in CI |
 | #30 | Durable 50,000-submission epoch cap and explicit whole-epoch planning | Concurrent PostgreSQL cap/idempotency tests; read-only planning guards |
-| #31 | Reconcile tags and retention on actual managed/indirect CloudWatch log groups | CDK and idempotent reconciliation-handler tests; AWS application pending |
+| #31 | Reconcile tags and retention on actual managed/indirect CloudWatch log groups | CDK tests and actual AWS tag/7-day retention verification, including nine managed log groups |
 
 ## Security changes
 
@@ -57,7 +56,8 @@ for image construction, scanning and exception policy.
 - A disposable Cilium-backed kind cluster passed actual allowed-source
   PostgreSQL/Kafka access and unrelated-namespace denial, with DNS checked
   independently. Node-local TCP 8126 and UDP 8125 telemetry paths also passed.
-  The disposable cluster was removed; EKS enforcement remains to be measured.
+  The deployed EKS VPC CNI passed the same allowed-source and unrelated-namespace
+  PostgreSQL/Kafka isolation check with DNS independently verified.
 - Gitleaks found no secrets in publishable source files.
 - The 102-component resolved runtime SBOM had no OSV advisory matches at scan
   time. The representative ARM64 runtime had no **fixable** HIGH/CRITICAL OS
@@ -71,18 +71,42 @@ for image construction, scanning and exception policy.
   Its agent destination was a closed loopback port; this did not validate
   Datadog ingestion, DSM pathways or automatic schema tracking.
 
-The hosted CI workflow has not run for these unpushed changes. Post-deployment
-checks must verify deployed digests, database privileges, network isolation,
-Private Action Runner authentication, AWS tags/retention and actual Datadog/DSM
-telemetry. No Datadog organization or credential selection was inferred.
+The hosted release workflow passed and published both ARM64 and AMD64 images:
+https://github.com/komoken-dd/datadog-data-streams-monitoring-demo/actions/runs/45776656836
 
-Final source review covered the financial failure/concurrency paths, deployment
-isolation and migration ordering, Terraform plan guards, and CloudWatch
-reconciliation. CI PostgreSQL readiness now checks the final TCP listener rather
-than the entrypoint's temporary initialization server. The review did not change
-existing demo resources or reset historical data.
+## EKS deployment verification
 
-Older purged exchange identities and existing stale reservations cannot be
-reconstructed safely by a code change. Preserve and reconcile historical state;
-use a documented replay cutover or an explicitly approved whole-epoch
-replacement before historical replay. The upgrade guide details this limit.
+- CloudFormation update completed; the ARM64 worker and managed VPC CNI are Ready.
+- The explicitly approved whole-epoch replacement recreated Kafka and PostgreSQL
+  together. Both new 50 GiB gp3 volumes are encrypted and carry the required
+  creator/team tags; the two old volumes were deleted.
+- Required tags were read back from new AWS resources, including worker root EBS,
+  network interfaces, launch templates, instance profile and managed log groups.
+- All ten applications run Java 21.0.13.1 and Datadog tracer 1.69.1 with the OTel
+  bridge enabled. Readiness/liveness passed; missing/invalid API tokens returned
+  401 and the operator credential returned 200. Tracer injection was verified
+  through successful init containers, the active injector and startup records.
+- All seven runtime database identities rejected an invalid password and passed
+  valid TCP password authentication. Runtime roles have no elevated flags,
+  schema creation, cross-service access or migration-history access; the durable
+  50,000-submission epoch budget is read-only to the runtime identity.
+- An authenticated order reached FILLED with buying power, holdings, trade report
+  and notification reflected for every execution, both before and after tracer
+  rollouts.
+- From the Agent pod, all five control-service HTTP endpoints rejected requests
+  without credentials and accepted the mounted runner credential. This verifies
+  the credential and network route, not execution through a Workflow Connection.
+- The Datadog API confirmed the selected organization is sandbox-komoken. Fresh
+  post-deployment v0.3.0 order/execution metrics, unresolved-DLT gauge and APM
+  request counts arrived. DSM lag and inbound latency arrived for all four
+  execution consumers; observed lag was zero. DSM attribution uses fresh topic
+  and consumer/service scopes, without assuming a version tag exists on DSM.
+- The isolated brokerage Terraform plan has zero changes. The three gauges
+  report a 10-second DogStatsD interval, now explicit in their metadata.
+
+The five authenticated Private HTTP Connections are not configured, so dashboard
+Workflow controls remain disabled; authenticated CLI controls are available.
+The available connection API does not expose the private-runner credential-file
+binding required by this setup. Follow [the connection setup](private-action-runner.md)
+before enabling workflows. Live fault-injection and automatic Avro schema
+discovery have not been asserted by this deployment verification.

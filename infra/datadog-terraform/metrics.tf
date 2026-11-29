@@ -59,24 +59,28 @@ resource "datadog_metric_metadata" "buying_power_oldest_unreflected_age" {
   unit        = "second"
 }
 
+# DogStatsD flushes every 10s; explicit metadata preserves that observed interval.
 resource "datadog_metric_metadata" "notification_dead_letter_oldest_unresolved_age" {
-  metric      = "demo.brokerage.notifications.dead_letter.oldest_unresolved_age"
-  type        = "gauge"
-  short_name  = "最古の未解決通知デッドレター"
-  description = "Redrive を待つ通知のうち、DLT に入ってからの滞留時間が最も長いもの。再試行トピックに戻すと解消し、配信完了を示すものではありません。"
-  unit        = "second"
+  metric          = "demo.brokerage.notifications.dead_letter.oldest_unresolved_age"
+  type            = "gauge"
+  statsd_interval = 10
+  short_name      = "最古の未解決通知デッドレター"
+  description     = "Redrive を待つ通知のうち、DLT に入ってからの滞留時間が最も長いもの。再試行トピックに戻すと解消し、配信完了を示すものではありません。"
+  unit            = "second"
 }
 
 resource "datadog_metric_metadata" "orders_working" {
-  metric      = "demo.brokerage.orders.working"
-  type        = "gauge"
-  short_name  = "未約定注文"
-  description = "受付済みで、まだ全部約定も失効もしていない注文の現在件数（銘柄・売買区分別）。"
+  metric          = "demo.brokerage.orders.working"
+  type            = "gauge"
+  statsd_interval = 10
+  short_name      = "未約定注文"
+  description     = "受付済みで、まだ全部約定も失効もしていない注文の現在件数（銘柄・売買区分別）。"
 }
 
 resource "datadog_metric_metadata" "orders_unfilled_quantity" {
-  metric      = "demo.brokerage.orders.unfilled_quantity"
-  type        = "gauge"
-  short_name  = "未約定数量（株）"
-  description = "未約定の注文に残っている株数の現在値（銘柄・売買区分別）。売り殺到時に SELL の値が増え続ける場合は、ストップ安で約定できない注文が滞留しています。"
+  metric          = "demo.brokerage.orders.unfilled_quantity"
+  type            = "gauge"
+  statsd_interval = 10
+  short_name      = "未約定数量（株）"
+  description     = "未約定の注文に残っている株数の現在値（銘柄・売買区分別）。売り殺到時に SELL の値が増え続ける場合は、ストップ安で約定できない注文が滞留しています。"
 }

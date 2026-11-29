@@ -24,6 +24,7 @@ function withStack(tags, check) {
     const app = new cdk.App({
       outdir,
       context: {
+        "@aws-cdk/aws-ec2:restrictDefaultSecurityGroup": true,
         "availability-zones:account=123456789012:region=us-west-2": ["us-west-2a", "us-west-2b"],
       },
     });
@@ -40,7 +41,7 @@ function withStack(tags, check) {
   }
 }
 
-test("literal tags reach the EKS cluster, node group, EC2 instances and root volumes", () => {
+test("literal tags reach EKS, EC2 instances, root volumes and primary network interfaces", () => {
   withStack(" example.com/owner = Demo Team ,cost:center=Research=One,owner=old,owner=new,project=ignored", (template) => {
     const expected = {
       "example.com/owner": "Demo Team",
@@ -56,7 +57,7 @@ test("literal tags reach the EKS cluster, node group, EC2 instances and root vol
     assert.deepEqual(resource("Custom::AWSCDK-EKS-Cluster").Config.tags, expected);
     assert.deepEqual(resource("AWS::EKS::Nodegroup").Tags, expected);
     const specifications = resource("AWS::EC2::LaunchTemplate").LaunchTemplateData.TagSpecifications;
-    assert.deepEqual(specifications.map((item) => item.ResourceType).sort(), ["instance", "volume"]);
+    assert.deepEqual(specifications.map((item) => item.ResourceType).sort(), ["instance", "network-interface", "volume"]);
     for (const item of specifications) {
       assert.deepEqual(Object.fromEntries(item.Tags.map(({ Key, Value }) => [Key, Value])), expected);
     }
@@ -97,20 +98,30 @@ test("service-created log groups are reconciled with literal tags and finite ret
       assert.equal(group.Properties.RetentionInDays, 7);
       assert.equal(Object.fromEntries(group.Properties.Tags.map(({ Key, Value }) => [Key, Value]))["ts_team"], "ese");
     }
-    const functions = Object.values(template.findResources("AWS::Lambda::Function"));
-    assert.ok(settings.Properties.LogGroupNames.length >= functions.length - 2 + 1,
+    const functions = template.findResources("AWS::Lambda::Function");
+    // The core default-SG provider is a generic CfnResource, so an instanceof
+    // lambda.CfnFunction filter silently misses this real service-created group.
+    const genericProviderId = Object.keys(functions).find((id) => id.startsWith("CustomVpcRestrictDefaultSGCustomResourceProviderHandler"));
+    assert.ok(genericProviderId, "the real core CDK provider must be present");
+    const expectedGroup = { "Fn::Join": ["", ["/aws/lambda/", { Ref: genericProviderId }]] };
+    assert.ok(settings.Properties.LogGroupNames.some((group) => JSON.stringify(group) === JSON.stringify(expectedGroup)),
+      "generic CfnResource Lambda provider logs must receive actual tags and retention");
+    assert.ok(settings.Properties.LogGroupNames.length >= Object.keys(functions).length - 2 + 1,
       "all preexisting CDK provider Lambda default log groups must be enumerated");
   });
 });
 
 test("VPC CNI enables real network policy enforcement with scoped Pod Identity", () => {
-  withStack("ts_team=ese", (template) => {
+  withStack("ts_team=ese,ts_creator=creator@example.test", (template) => {
     const addon = Object.values(template.findResources("AWS::EKS::Addon"))
       .find((r) => r.Properties.AddonName === "vpc-cni");
     assert.ok(addon);
     assert.equal(addon.Properties.AddonVersion, "v1.23.3-eksbuild.2");
     assert.deepEqual(JSON.parse(addon.Properties.ConfigurationValues), {
-      enableNetworkPolicy: "true", env: { NETWORK_POLICY_ENFORCING_MODE: "standard" },
+      enableNetworkPolicy: "true", env: {
+        NETWORK_POLICY_ENFORCING_MODE: "standard",
+        ADDITIONAL_ENI_TAGS: JSON.stringify({ts_team: "ese", ts_creator: "creator@example.test", project: "datadog-data-streams-monitoring-demo"}),
+      },
     });
     template.hasResourceProperties("AWS::EKS::PodIdentityAssociation", {
       Namespace: "kube-system", ServiceAccount: "aws-node",
@@ -119,6 +130,11 @@ test("VPC CNI enables real network policy enforcement with scoped Pod Identity",
       .find((r) => r.Properties.ManagedPolicyArns?.includes("arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy"));
     const trust = role.Properties.AssumeRolePolicyDocument.Statement[0];
     assert.equal(trust.Condition.StringEquals["aws:RequestTag/kubernetes-service-account"], "aws-node");
-    assert.equal(trust.Condition.StringEquals["aws:SourceAccount"], "123456789012");
+    assert.equal(trust.Condition.StringEquals["aws:RequestTag/kubernetes-namespace"], "kube-system");
+    assert.deepEqual(trust.Condition.StringEquals["aws:RequestTag/eks-cluster-arn"], {
+      "Fn::GetAtt": ["Cluster9EE0221C", "Arn"],
+    });
+    assert.equal(trust.Condition.StringEquals["aws:SourceAccount"], undefined);
+    assert.equal(trust.Condition.ArnEquals, undefined);
   });
 });
