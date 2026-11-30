@@ -82,7 +82,19 @@
               "time": {
                 "live_span": "1m"
               },
-              "custom_unit": "件"
+              "custom_unit": "件",
+              "custom_links": [
+                {
+                  "label": "買付余力のトレース",
+                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Abuying-power-service&start={{timestamp_start}}&end={{timestamp_end}}",
+                  "is_hidden": false
+                },
+                {
+                  "label": "買付余力のログ",
+                  "link": "${ui_base}/logs?query=env%3A{{$env.value}}%20service%3Abuying-power-service&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}",
+                  "is_hidden": false
+                }
+              ]
             },
             "layout": {
               "x": 0,
@@ -99,19 +111,7 @@
               "requests": [
                 {
                   "q": "max:demo.brokerage.post_execution.oldest_pending_age{env:$env.value,stage:buying_power}.fill(null)",
-                  "aggregator": "last",
-                  "conditional_formats": [
-                    {
-                      "comparator": ">",
-                      "value": 5,
-                      "palette": "white_on_red"
-                    },
-                    {
-                      "comparator": "<=",
-                      "value": 5,
-                      "palette": "white_on_green"
-                    }
-                  ]
+                  "aggregator": "last"
                 }
               ],
               "autoscale": false,
@@ -119,7 +119,19 @@
               "time": {
                 "live_span": "1m"
               },
-              "custom_unit": "秒"
+              "custom_unit": "秒",
+              "custom_links": [
+                {
+                  "label": "買付余力のトレース",
+                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Abuying-power-service&start={{timestamp_start}}&end={{timestamp_end}}",
+                  "is_hidden": false
+                },
+                {
+                  "label": "買付余力のログ",
+                  "link": "${ui_base}/logs?query=env%3A{{$env.value}}%20service%3Abuying-power-service&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}",
+                  "is_hidden": false
+                }
+              ]
             },
             "layout": {
               "x": 0,
@@ -156,7 +168,19 @@
               "time": {
                 "live_span": "1m"
               },
-              "custom_unit": "件"
+              "custom_unit": "件",
+              "custom_links": [
+                {
+                  "label": "取引報告書のトレース",
+                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Atrade-report-service&start={{timestamp_start}}&end={{timestamp_end}}",
+                  "is_hidden": false
+                },
+                {
+                  "label": "取引報告書のログ",
+                  "link": "${ui_base}/logs?query=env%3A{{$env.value}}%20service%3Atrade-report-service&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}",
+                  "is_hidden": false
+                }
+              ]
             },
             "layout": {
               "x": 4,
@@ -173,19 +197,7 @@
               "requests": [
                 {
                   "q": "max:demo.brokerage.post_execution.oldest_pending_age{env:$env.value,stage:trade_report}.fill(null)",
-                  "aggregator": "last",
-                  "conditional_formats": [
-                    {
-                      "comparator": ">",
-                      "value": 5,
-                      "palette": "white_on_red"
-                    },
-                    {
-                      "comparator": "<=",
-                      "value": 5,
-                      "palette": "white_on_green"
-                    }
-                  ]
+                  "aggregator": "last"
                 }
               ],
               "autoscale": false,
@@ -193,7 +205,19 @@
               "time": {
                 "live_span": "1m"
               },
-              "custom_unit": "秒"
+              "custom_unit": "秒",
+              "custom_links": [
+                {
+                  "label": "取引報告書のトレース",
+                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Atrade-report-service&start={{timestamp_start}}&end={{timestamp_end}}",
+                  "is_hidden": false
+                },
+                {
+                  "label": "取引報告書のログ",
+                  "link": "${ui_base}/logs?query=env%3A{{$env.value}}%20service%3Atrade-report-service&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}",
+                  "is_hidden": false
+                }
+              ]
             },
             "layout": {
               "x": 4,
@@ -230,7 +254,19 @@
               "time": {
                 "live_span": "1m"
               },
-              "custom_unit": "件"
+              "custom_unit": "件",
+              "custom_links": [
+                {
+                  "label": "約定通知のトレース",
+                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Anotification-service&start={{timestamp_start}}&end={{timestamp_end}}",
+                  "is_hidden": false
+                },
+                {
+                  "label": "約定通知のログ",
+                  "link": "${ui_base}/logs?query=env%3A{{$env.value}}%20service%3Anotification-service&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}",
+                  "is_hidden": false
+                }
+              ]
             },
             "layout": {
               "x": 8,
@@ -247,19 +283,7 @@
               "requests": [
                 {
                   "q": "max:demo.brokerage.post_execution.oldest_pending_age{env:$env.value,stage:notification}.fill(null)",
-                  "aggregator": "last",
-                  "conditional_formats": [
-                    {
-                      "comparator": ">",
-                      "value": 5,
-                      "palette": "white_on_red"
-                    },
-                    {
-                      "comparator": "<=",
-                      "value": 5,
-                      "palette": "white_on_green"
-                    }
-                  ]
+                  "aggregator": "last"
                 }
               ],
               "autoscale": false,
@@ -267,7 +291,19 @@
               "time": {
                 "live_span": "1m"
               },
-              "custom_unit": "秒"
+              "custom_unit": "秒",
+              "custom_links": [
+                {
+                  "label": "約定通知のトレース",
+                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Anotification-service&start={{timestamp_start}}&end={{timestamp_end}}",
+                  "is_hidden": false
+                },
+                {
+                  "label": "約定通知のログ",
+                  "link": "${ui_base}/logs?query=env%3A{{$env.value}}%20service%3Anotification-service&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}",
+                  "is_hidden": false
+                }
+              ]
             },
             "layout": {
               "x": 8,
@@ -300,11 +336,23 @@
                 }
               ],
               "autoscale": false,
-              "precision": 0,
+              "precision": 1,
               "time": {
                 "live_span": "1m"
               },
-              "custom_unit": "秒"
+              "custom_unit": "秒",
+              "custom_links": [
+                {
+                  "label": "注文照会のトレース",
+                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Aorder-state-service&start={{timestamp_start}}&end={{timestamp_end}}",
+                  "is_hidden": false
+                },
+                {
+                  "label": "注文照会のログ",
+                  "link": "${ui_base}/logs?query=env%3A{{$env.value}}%20service%3Aorder-state-service&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}",
+                  "is_hidden": false
+                }
+              ]
             },
             "layout": {
               "x": 0,
@@ -316,7 +364,7 @@
           {
             "definition": {
               "type": "note",
-              "content": "**判定**　5秒超の反映待ちが増える、または最古時間が伸びる場合は、下の配信先比較へ進みます。\n**鮮度**　更新間隔が30秒超・データなしの場合は、集計元の稼働と収集を確認してください。0件だけで稼働正常とは判定しません。表示は直近1分の受信値です。",
+              "content": "**判定**　5秒超の件数が増える・最古時間が伸びる場合は、下の配信先比較へ。カードから対象業務の APM・ログを調査できます。\n**鮮度**　更新30秒超・データなしの場合は集計元を確認。0件だけで稼働正常とは判定しません（直近1分の受信値）。",
               "background_color": "white",
               "font_size": "14",
               "text_align": "left",
@@ -463,6 +511,33 @@
                     }
                   ],
                   "display_type": "line"
+                }
+              ],
+              "custom_links": [
+                {
+                  "label": "買付余力のトレース",
+                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Abuying-power-service&start={{timestamp_start}}&end={{timestamp_end}}",
+                  "is_hidden": false
+                },
+                {
+                  "label": "取引報告書のトレース",
+                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Atrade-report-service&start={{timestamp_start}}&end={{timestamp_end}}",
+                  "is_hidden": false
+                },
+                {
+                  "label": "約定通知のトレース",
+                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Anotification-service&start={{timestamp_start}}&end={{timestamp_end}}",
+                  "is_hidden": false
+                },
+                {
+                  "label": "保有残高のトレース",
+                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Aholdings-service&start={{timestamp_start}}&end={{timestamp_end}}",
+                  "is_hidden": false
+                },
+                {
+                  "label": "注文照会のトレース",
+                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Aorder-state-service&start={{timestamp_start}}&end={{timestamp_end}}",
+                  "is_hidden": false
                 }
               ]
             },
