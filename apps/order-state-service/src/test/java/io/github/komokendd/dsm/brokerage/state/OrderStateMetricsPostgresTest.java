@@ -13,6 +13,8 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
 @EnabledIfEnvironmentVariable(named = "BROKERAGE_TEST_POSTGRES_PORT", matches = "[0-9]+")
@@ -57,6 +59,20 @@ class OrderStateMetricsPostgresTest {
             assertThat(gauge("overdue", stage)).isZero();
             assertThat(gauge("oldest_pending_age", stage)).isZero();
         }
+    }
+
+    @Test
+    void onlyExecutionsStrictlyOlderThanFiveSecondsAreOverdue() {
+        new TransactionTemplate(new DataSourceTransactionManager(jdbc.getDataSource())).executeWithoutResult(status -> {
+            // PostgreSQL now() is fixed within this transaction, avoiding timing-dependent assertions.
+            execution("at-threshold", "now() - interval '5 seconds'", "null", "null", "PENDING");
+            execution("over-threshold", "now() - interval '5.001 seconds'", "null", "null", "PENDING");
+            metrics.refresh();
+            for (String stage : List.of("buying_power", "trade_report", "notification")) {
+                assertThat(gauge("pending", stage)).isEqualTo(2);
+                assertThat(gauge("overdue", stage)).isEqualTo(1);
+            }
+        });
     }
 
     @Test

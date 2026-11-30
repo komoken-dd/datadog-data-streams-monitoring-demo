@@ -9,7 +9,7 @@ locals {
     [{
       definition = {
         type             = "note"
-        content          = "## 証券シナリオの実行\nシナリオの前に **通常運転に戻す** を実行すると、取引所・買付余力サービス・プッシュ通知事業者が正常な状態で、通常の注文フロー（毎秒 3 件）が開始または再開します。**寄付き集中** と **材料による売り殺到** は自動でベースラインに戻ります。**買付余力の反映遅延** と **プッシュ通知事業者の障害** はリセットするまで継続します。操作後は **業務監視画面**に戻るか **Data Streams Monitoring** を開いてください。反映まで数十秒かかることがあります。銘柄・口座・金額はすべて架空です。"
+        content          = "主な実演：通常運転 → 買付余力の低速化 → 寄付き集中 → 通常運転へ復旧 → 注文フロー停止。障害・低速化は復旧操作まで継続します。"
         background_color = "blue"
         font_size        = "16"
         text_align       = "left"
@@ -21,47 +21,47 @@ locals {
         type        = "run_workflow"
         workflow_id = workflow.id
         title       = "通常運転に戻す"
-        description = "業務影響: 通常の注文フローが再開し、取引所は基準価格でのザラバ（継続売買）に戻り、買付余力は即時に反映され、プッシュ通知も再び配信されます。確認先: 業務監視画面 → 約定後の反映待ち。未反映約定と DSM のコンシューマ lag がほぼゼロに戻ります。"
+        description = "取引所・買付余力・通知を通常状態へ戻し、通常注文を再開します。履歴と使用済み件数は保持します。"
       }
     }],
     [for name, workflow in datadog_workflow_automation.single_step : {
       definition = {
         type        = "run_workflow"
         workflow_id = workflow.id
-        title       = "注文フロー停止"
-        description = "業務影響: 新規注文の発注が止まります。受付済みの注文は引き続き約定し、買付余力を更新し、お客様に通知されます。確認先: 業務監視画面 → 受付注文の増加が止まり、未約定注文が減っていきます。パイプラインが空になるにつれて DSM のスループットも低下します。"
-      }
-    } if name == "stop_generation"],
-    [for name, workflow in datadog_workflow_automation.single_step : {
-      definition = {
-        type        = "run_workflow"
-        workflow_id = workflow.id
-        title       = "寄付き集中 · 60秒"
-        description = "業務影響: 寄付き前の注文が毎秒 25 件で 60 秒間たまり、板寄せで一斉に約定します。確認先: 未約定注文が増えた後に急減し、発注から初回約定までの p95 が跳ね上がり、brokerage.executions.v1 の DSM lag が 5 つのコンシューマすべてで急増します。"
-      }
-    } if name == "opening_rush"],
-    [for name, workflow in datadog_workflow_automation.single_step : {
-      definition = {
-        type        = "run_workflow"
-        workflow_id = workflow.id
-        title       = "材料による売り殺到 · D105"
-        description = "業務影響: 架空銘柄 D105 に 120 秒間売り注文が殺到して株価がストップ安まで下落し、約定しない売り注文が積み上がって最終的に失効します。確認先: 株価とストップ安フラグ、売り未約定数量、失効注文。"
-      }
-    } if name == "sell_off"],
-    [for name, workflow in datadog_workflow_automation.single_step : {
-      definition = {
-        type        = "run_workflow"
-        workflow_id = workflow.id
         title       = "買付余力の反映遅延"
-        description = "業務影響: 売却代金の買付余力への反映が遅れ、売却直後に買付しようとするお客様の注文が拒否されます（「売ったのに買えない」）。確認先: 未反映約定、反映遅延 p95、INSUFFICIENT_BUYING_POWER による拒否。buying-power-service-v1 の DSM lag が増加します。"
+        description = "買付余力の後続処理を低速化します。低速化は「通常運転に戻す」まで継続します。"
       }
     } if name == "buying_power_delay"],
     [for name, workflow in datadog_workflow_automation.single_step : {
       definition = {
         type        = "run_workflow"
         workflow_id = workflow.id
+        title       = "寄付き集中 · 60秒"
+        description = "60秒間の寄付き前に注文を集め、一斉約定を発生させます。注文生成は通常状態へ自動復帰します。"
+      }
+    } if name == "opening_rush"],
+    [for name, workflow in datadog_workflow_automation.single_step : {
+      definition = {
+        type        = "run_workflow"
+        workflow_id = workflow.id
+        title       = "注文フロー停止"
+        description = "新規の注文生成を止めます。受付済みの処理は継続します。実演後に実行してください。"
+      }
+    } if name == "stop_generation"],
+    [for name, workflow in datadog_workflow_automation.single_step : {
+      definition = {
+        type        = "run_workflow"
+        workflow_id = workflow.id
+        title       = "材料による売り殺到 · D105"
+        description = "120秒間、D105に売り注文を集中させます。市場要因の未約定と処理滞留を区別する補助シナリオです。"
+      }
+    } if name == "sell_off"],
+    [for name, workflow in datadog_workflow_automation.single_step : {
+      definition = {
+        type        = "run_workflow"
+        workflow_id = workflow.id
         title       = "プッシュ通知事業者の障害"
-        description = "業務影響: 約定は記帳されますが、約定通知・失効通知がお客様に届かなくなります。通知は 5 秒後と 30 秒後に再試行され、その後 DLT に移ります。確認先: プッシュゲートウェイの結果、通知配信遅延、未解決の通知デッドレター。DSM には再試行と DLT のトラフィックが表示されます。"
+        description = "通知事業者を障害状態にし、再試行・DLTを発生させます。通常運転への復旧後に再送します。"
       }
     } if name == "push_outage"],
     [for workflow in datadog_workflow_automation.redrive : {
@@ -69,7 +69,7 @@ locals {
         type        = "run_workflow"
         workflow_id = workflow.id
         title       = "未達通知の再送 (Redrive)"
-        description = "業務影響: 未解決の通知を再試行トピックへ戻します。**通常運転に戻す** でプッシュ通知事業者が復旧してから実行してください。DLT がゼロになっても配信完了ではありません。配信済み通知の増加と約定通知の未配信件数を確認し、失効通知も含む最終結果は注文ログで追跡してください。"
+        description = "復旧した通知事業者へ、未達通知を最大100件再送します。残件があれば繰り返します。"
       }
     }],
   )
