@@ -166,7 +166,8 @@ locals {
 }
 
 resource "datadog_dashboard_json" "brokerage_demo" {
-  dashboard = jsonencode(local.customer_dashboard)
+  # The API returns notify_list = null even when the field was omitted.
+  dashboard = jsonencode(merge(local.customer_dashboard, { notify_list = null }))
 }
 
 resource "datadog_dashboard_json" "demo_operations" {
@@ -175,6 +176,7 @@ resource "datadog_dashboard_json" "demo_operations" {
     description        = "デモ実施者用。シナリオ操作、注文上限の残量確認、補助シナリオの診断。顧客向けの業務監視画面は別ダッシュボード。"
     layout_type        = "ordered"
     reflow_type        = "fixed"
+    notify_list        = null
     template_variables = [{ name = "env", prefix = "env", available_values = [var.environment], defaults = [var.environment] }]
     widgets = concat([
       { definition = {
