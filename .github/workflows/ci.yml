@@ -187,7 +187,7 @@ jobs:
           terraform -chdir=infra/datadog-terraform fmt -check
           test_dir="$(mktemp -d)"
           cp infra/datadog-terraform/*.tf "$test_dir/"
-          cp -R infra/datadog-terraform/tests "$test_dir/"
+          cp -R infra/datadog-terraform/tests infra/datadog-terraform/dashboards "$test_dir/"
           terraform -chdir="$test_dir" init -backend=false -input=false
           terraform -chdir="$test_dir" validate
           terraform -chdir="$test_dir" test

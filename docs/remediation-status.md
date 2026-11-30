@@ -104,9 +104,10 @@ https://github.com/komoken-dd/datadog-data-streams-monitoring-demo/actions/runs/
 - The isolated brokerage Terraform plan has zero changes. The three gauges
   report a 10-second DogStatsD interval, now explicit in their metadata.
 
-The five authenticated Private HTTP Connections are not configured, so dashboard
-Workflow controls remain disabled; authenticated CLI controls are available.
-The available connection API does not expose the private-runner credential-file
-binding required by this setup. Follow [the connection setup](private-action-runner.md)
-before enabling workflows. Live fault-injection and automatic Avro schema
-discovery have not been asserted by this deployment verification.
+The five authenticated Private HTTP Connections are configured on the selected
+Agent-based Private Action Runner. All seven workflows are published. Baseline,
+opening-rush, buying-power delay and stop workflows were executed through the
+runner successfully. The v0.3.0 multi-hop rehearsal preserved data during
+recovery and reached zero execution-topic lag for all five consumer groups.
+The operations-first dashboard and additional business-state metrics are
+tracked in the [dashboard guide](dashboard-guide.ja.md).
