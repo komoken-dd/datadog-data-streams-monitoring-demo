@@ -141,7 +141,7 @@ The five IDs are optional only while `enable_workflows` is false. Terraform
 rejects missing, zero, or malformed IDs when workflows are enabled.
 
 Apply creates seven workflows, each with a dashboard button on the
-**注文フローデモ · 操作・準備** dashboard:
+**デモ操作** tab:
 
 | Workflow | Button | Endpoint |
 |---|---|---|
@@ -153,7 +153,7 @@ Apply creates seven workflows, each with a dashboard button on the
 | 証券デモ - プッシュ通知事業者の障害 | **プッシュ通知事業者の障害** | push gateway `/internal/demo/outage` |
 | 証券デモ - 未達通知の再送 (Redrive) | **未達通知の再送 (Redrive)** | exception management `/internal/demo/redrive` |
 
-After apply, run **通常運転に戻す** (Reset to Baseline) from **注文フローデモ · 操作・準備** and verify its
+After apply, run **通常運転に戻す** (Reset to Baseline) from the **デモ操作** tab and verify its
 Workflow run history before trying the other scenarios.
 
 ## Official documentation

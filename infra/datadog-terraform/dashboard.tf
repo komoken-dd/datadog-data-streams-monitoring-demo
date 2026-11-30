@@ -163,30 +163,36 @@ locals {
     environment        = var.environment
     lifecycle_services = local.lifecycle_services
   }))
+  demo_operations_widgets = concat([
+    { definition = {
+      type             = "note"
+      content          = "## 寄付き・相場急変時の処理滞留\n**業務監視** タブで処理状況を確認します。\n① 通常運転に戻す → ② 買付余力の反映遅延 → ③ 寄付き集中 → 業務監視画面で確認 → ④ 通常運転に戻す → 滞留解消を確認 → ⑤ 注文フロー停止。初期化は実演前の保守作業です。"
+      background_color = "blue", font_size = "16", text_align = "left", show_tick = false
+    }, layout = { x = 0, y = 0, width = 12, height = 3 } },
+    { definition = { type = "group", title = "シナリオ操作", layout_type = "ordered", show_title = true, widgets = local.fixed_demo_control_widgets }, layout = { x = 0, y = 3, width = 12, height = 16 } },
+    { definition = { type = "group", title = "実演前の残量確認", layout_type = "ordered", show_title = true, widgets = [for w in local.epoch_budget_widgets : merge(w, { layout = merge(w.layout, { y = w.layout.y - local.epoch_budget_y }) })] }, layout = { x = 0, y = 19, width = 12, height = 7 } },
+    { definition = { type = "group", title = "補助シナリオ・基盤の調査", layout_type = "ordered", show_title = true, widgets = local.support_widgets }, layout = { x = 0, y = 26, width = 12, height = 2 + ceil(length(local.support_widgets) / 2) * 4 } },
+  ])
+  dashboard_widgets = concat(local.customer_dashboard.widgets, local.demo_operations_widgets)
+  dashboard_tabs = [
+    {
+      id         = "614099eb-6e19-4f93-a2db-45eb0bf48d3d"
+      name       = "業務監視"
+      widget_ids = [for index in range(length(local.customer_dashboard.widgets)) : "@${index + 1}"]
+    },
+    {
+      id         = "1f40d12a-f88f-49e2-b04e-f90fe96daf50"
+      name       = "デモ操作"
+      widget_ids = [for index in range(length(local.demo_operations_widgets)) : "@${length(local.customer_dashboard.widgets) + index + 1}"]
+    },
+  ]
 }
 
 resource "datadog_dashboard_json" "brokerage_demo" {
   # The API returns notify_list = null even when the field was omitted.
-  dashboard = jsonencode(merge(local.customer_dashboard, { notify_list = null }))
-}
-
-resource "datadog_dashboard_json" "demo_operations" {
-  dashboard = jsonencode({
-    title              = "注文フローデモ · 操作・準備"
-    description        = "デモ実施者用。シナリオ操作、注文上限の残量確認、補助シナリオの診断。顧客向けの業務監視画面は別ダッシュボード。"
-    layout_type        = "ordered"
-    reflow_type        = "fixed"
-    notify_list        = null
-    template_variables = [{ name = "env", prefix = "env", available_values = [var.environment], defaults = [var.environment] }]
-    widgets = concat([
-      { definition = {
-        type             = "note"
-        content          = "## 寄付き・相場急変時の処理滞留\n[業務監視画面を開く](${var.datadog_ui_base_url}/dashboard/${datadog_dashboard_json.brokerage_demo.id})\n① 通常運転に戻す → ② 買付余力の反映遅延 → ③ 寄付き集中 → 業務監視画面で確認 → ④ 通常運転に戻す → 滞留解消を確認 → ⑤ 注文フロー停止。初期化は実演前の保守作業です。"
-        background_color = "blue", font_size = "16", text_align = "left", show_tick = false
-      }, layout = { x = 0, y = 0, width = 12, height = 3 } },
-      { definition = { type = "group", title = "シナリオ操作", layout_type = "ordered", show_title = true, widgets = local.fixed_demo_control_widgets }, layout = { x = 0, y = 3, width = 12, height = 16 } },
-      { definition = { type = "group", title = "実演前の残量確認", layout_type = "ordered", show_title = true, widgets = [for w in local.epoch_budget_widgets : merge(w, { layout = merge(w.layout, { y = w.layout.y - local.epoch_budget_y }) })] }, layout = { x = 0, y = 19, width = 12, height = 7 } },
-      { definition = { type = "group", title = "補助シナリオ・基盤の調査", layout_type = "ordered", show_title = true, widgets = local.support_widgets }, layout = { x = 0, y = 26, width = 12, height = 2 + ceil(length(local.support_widgets) / 2) * 4 } },
-    ])
-  })
+  dashboard = jsonencode(merge(local.customer_dashboard, {
+    notify_list = null
+    tabs        = local.dashboard_tabs
+    widgets     = local.dashboard_widgets
+  }))
 }

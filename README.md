@@ -45,8 +45,9 @@ instrumentation mechanism to what appears in Datadog.
 
 The application contains ten Spring Boot services, nine Kafka topics managed
 by Strimzi, and PostgreSQL. The included Datadog Terraform creates a
-two dashboards, four monitors, metric metadata and tag configurations, an APM
-retention filter, and, when enabled, seven Workflow Automation controls.
+dashboard with monitoring and demo-control tabs, four monitors, metric metadata
+and tag configurations, an APM retention filter, and, when enabled, seven
+Workflow Automation controls.
 
 The design follows real online-brokerage practice where it matters:
 
@@ -71,7 +72,7 @@ After deployment, you can:
 Dashboard and DSM screenshots from the previous version of this demo were
 removed and will be recaptured for the online-brokerage version.
 
-The separate presenter dashboard's controls run the scenarios through Workflow
+The **デモ操作** tab controls run the scenarios through Workflow
 Automation and an Agent-based Private Action Runner; the control endpoints
 remain ClusterIP-only. The context-validating `scripts/demo-control` CLI
 provides the same controls without Workflow Automation. See the
@@ -170,7 +171,7 @@ conventions.
 
 ## Demo scenarios
 
-Use the separate presenter dashboard's controls or the CLI fallback:
+Use the **デモ操作** tab controls or the CLI fallback:
 
 ```bash
 scripts/demo-control <kind|eks> <baseline|stop|opening-rush|sell-off|buying-power-delay|push-outage|redrive>

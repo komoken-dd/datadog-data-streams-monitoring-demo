@@ -2,7 +2,7 @@
 
 The primary story is **寄付き・相場急変時の処理滞留**. The audience sees
 **注文・約定モニタリング**, an operational dashboard for the brokerage's on-call
-engineer. The presenter uses the separate **注文フローデモ · 操作・準備** dashboard.
+engineer. The presenter uses the **デモ操作** tab in the same dashboard.
 See the [Japanese dashboard guide](dashboard-guide.ja.md) for each section's
 question, decision, and measurement boundary, and the
 [business guide](business-guide.ja.md) for terminology and service roles.

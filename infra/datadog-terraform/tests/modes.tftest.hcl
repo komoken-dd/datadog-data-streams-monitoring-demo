@@ -148,10 +148,14 @@ run "operator_dashboard_workflow_bindings" {
   }
   assert {
     condition = (
-      jsondecode(datadog_dashboard_json.demo_operations.dashboard).widgets[1].definition.widgets[1].definition.workflow_id == datadog_workflow_automation.reset_baseline[0].id &&
-      length(jsondecode(datadog_dashboard_json.demo_operations.dashboard).widgets[1].definition.widgets) == 8 &&
-      strcontains(jsondecode(datadog_dashboard_json.demo_operations.dashboard).widgets[0].definition.content, datadog_dashboard_json.brokerage_demo.id)
+      local.demo_operations_widgets[1].definition.widgets[1].definition.workflow_id == datadog_workflow_automation.reset_baseline[0].id &&
+      length(local.demo_operations_widgets[1].definition.widgets) == 8 &&
+      length(local.dashboard_tabs) == 2 &&
+      local.dashboard_tabs[0].name == "業務監視" &&
+      local.dashboard_tabs[1].name == "デモ操作" &&
+      local.dashboard_tabs[0].widget_ids == [for index in range(6) : "@${index + 1}"] &&
+      local.dashboard_tabs[1].widget_ids == [for index in range(4) : "@${index + 7}"]
     )
-    error_message = "The separate operator dashboard must retain all seven working controls and link to the customer dashboard."
+    error_message = "A single dashboard must retain all seven controls in the demo tab and assign every top-level widget to exactly one tab."
   }
 }

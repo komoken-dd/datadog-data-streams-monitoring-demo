@@ -520,10 +520,9 @@ scripts/datadog-terraform apply
 scripts/datadog-terraform output
 ```
 
-With workflows disabled, the plan creates two dashboards, four monitors,
-metric metadata/tag configurations and the APM retention filter. `output`
-prints both `dashboard_url` (customer operations) and `demo_operations_url`
-(presenter controls).
+With workflows disabled, the plan creates one dashboard with **業務監視** and
+**デモ操作** tabs, four monitors, metric metadata/tag configurations and the APM
+retention filter. `output` prints `dashboard_url` for both tabs.
 
 The three `datadog_metric_tag_configuration` resources apply to their
 demo-specific metric names across the Datadog organization, not only to this
@@ -575,7 +574,7 @@ multi-hop demonstration in the main dashboard’s pathway investigation section.
 
 ## 9. Run the scenarios
 
-Before presenting, check **注文フローデモ · 操作・準備 → 注文上限までの残り件数**. The used and
+Before presenting, check **デモ操作 → 注文上限までの残り件数**. The used and
 remaining counts describe the current synthetic epoch, not the selected
 period's order count. A low remaining count requires preparation before the
 session; follow [Resetting a demo epoch](#resetting-a-demo-epoch). Baseline

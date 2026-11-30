@@ -69,7 +69,7 @@ Topic、PostgreSQL で構成されます。付属の Datadog Terraform は、Das
 以前のバージョンの Dashboard と DSM の Screenshot は削除しました。ネット証券版の
 Screenshot は改めて取得する予定です。
 
-実施者用の **注文フローデモ · 操作・準備** Dashboard は、Workflow Automation と Agent-based
+同じ Dashboard の **デモ操作** タブは、Workflow Automation と Agent-based
 Private Action Runner を通じてシナリオを実行します。Control Endpoint は
 ClusterIP 限定です。Kubernetes Context を検証する `scripts/demo-control` CLI を
 使用すれば、Workflow Automation なしでも同じ操作を実行できます。Dashboard の
@@ -165,7 +165,7 @@ DSM は `order-state-service` を含む全サービスで有効です。約定�
 
 ## デモシナリオ
 
-Dashboard の **注文フローデモ · 操作・準備** または CLI Fallback を使用します。
+Dashboard の **デモ操作** タブ、または CLI Fallback を使用します。
 
 ```bash
 scripts/demo-control <kind|eks> <baseline|stop|opening-rush|sell-off|buying-power-delay|push-outage|redrive>
