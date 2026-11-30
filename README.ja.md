@@ -15,11 +15,16 @@ Custom Metrics を計装する方法を示すデモです。ネット証券の�
 Datadog による可観測性は初めて、という開発者を主な対象にしており、証券システムを
 開発するエンジニアも想定しています。
 
+買付余力などの業務用語、各サービスの役割、処理滞留シナリオの説明は、
+[業務用語とサービスの役割](docs/business-guide.ja.md) を参照してください。
+
 > [!IMPORTANT]
 > これは個人が作成した学習用プロジェクトであり、Datadog 公式サンプルでも
 > 本番環境の参照 Architecture でもありません。実際の市場データ、顧客情報、
 > 口座情報、注文、約定は使用していません。銘柄、口座、注文、価格、約定は
 > すべてデモ用の架空値です。
+
+画面の対象者・判断の順番は [ダッシュボードの使い方](docs/dashboard-guide.ja.md) を参照してください。
 
 ## 学べること
 
@@ -64,7 +69,7 @@ Topic、PostgreSQL で構成されます。付属の Datadog Terraform は、Das
 以前のバージョンの Dashboard と DSM の Screenshot は削除しました。ネット証券版の
 Screenshot は改めて取得する予定です。
 
-Dashboard の **デモ操作** (Operator Controls) Tab は、Workflow Automation と Agent-based
+実施者用の **注文フローデモ · 操作・準備** Dashboard は、Workflow Automation と Agent-based
 Private Action Runner を通じてシナリオを実行します。Control Endpoint は
 ClusterIP 限定です。Kubernetes Context を検証する `scripts/demo-control` CLI を
 使用すれば、Workflow Automation なしでも同じ操作を実行できます。Dashboard の
@@ -103,18 +108,19 @@ OpenSSL、Podman 6 以降も必要で、Podman Machine の Memory は 12 GiB 以
 から実行時に読み込んでください。解決済みの Key をリポジトリや Shell History に
 保存しないでください。
 
-Deploy Script は検証済みの Multi-architecture GHCR Release Image に対応して
-いますが、ネット証券版の Image を含む Release はまだ公開されていません。既存の
-`v0.1.0` Release はこのドメインより前のものです。新しい Release が公開される
-までは、次のように Image を自分で Build してください。Provenance と Release 経路は
-[Container Image の方針](docs/container-images.md) を参照してください。
+[v0.4.0 リリース](https://github.com/komoken-dd/datadog-data-streams-monitoring-demo/releases/tag/v0.4.0)
+には、ネット証券版の全10サービスの検証済みマルチアーキテクチャ GHCR イメージが
+含まれます。以下は、アプリケーションをローカルでビルドせずに利用する手順です。
+ソースからビルドする場合は [デモ Runbook](docs/demo-runbook.md)、イメージの出所と
+検証方法は [Container Image の方針](docs/container-images.md) を参照してください。
 
 ### ローカル Kubernetes（kind）
 
 ```bash
+export BROKERAGE_DEMO_RELEASE="v0.4.0"
+gh auth status
 scripts/kind-up
-TARGET=kind scripts/build-images
-BROKERAGE_DEMO_IMAGE_SOURCE=self-built scripts/kind-deploy
+BROKERAGE_DEMO_IMAGE_SOURCE=release scripts/kind-deploy
 scripts/smoke-test kind
 ```
 
@@ -148,10 +154,10 @@ Datadog Admission Controller がバージョンを固定した Java tracer を�
 Tracer は対応する Kafka Client を自動計装し、Trace と DSM Pathway Context を
 伝播します。Application Code が DSM Checkpoint を手動で作成する必要はありません。
 
-`order-state-service` は 9 個すべての Topic を消費し、主要な経路を見づらくするため、
-デフォルトではこの Service だけ DSM を無効にしています。すべての Consumer を
-表示する場合は、デプロイ前に `BROKERAGE_DEMO_DSM_FULL_TOPOLOGY=true` を設定して
-ください。構造化ログには口座、注文、Event の Context を、Active Span には注文調査に
+DSM は `order-state-service` を含む全サービスで有効です。約定配信から買付余力更新、
+注文照会への到達まで、2 つの Kafka Topic をまたぐ経路を確認できます。
+注文照会をマップから省く場合は、デプロイ前に
+`BROKERAGE_DEMO_DSM_FULL_TOPOLOGY=false` を設定してください。構造化ログには口座、注文、Event の Context を、Active Span には注文調査に
 必要な Attribute を付加し、Unique ID は Metric Tag に使用しません。
 
 計装の対応関係、DSM と APM の違い、Retry Header の伝播、Metric の規約は
@@ -159,7 +165,7 @@ Tracer は対応する Kafka Client を自動計装し、Trace と DSM Pathway C
 
 ## デモシナリオ
 
-Dashboard の **デモ操作** (Operator Controls) または CLI Fallback を使用します。
+Dashboard の **注文フローデモ · 操作・準備** または CLI Fallback を使用します。
 
 ```bash
 scripts/demo-control <kind|eks> <baseline|stop|opening-rush|sell-off|buying-power-delay|push-outage|redrive>
@@ -180,6 +186,7 @@ scripts/demo-control <kind|eks> <baseline|stop|opening-rush|sell-off|buying-powe
 
 | Document | 内容 |
 |---|---|
+| [業務用語とサービスの役割](docs/business-guide.ja.md) | 業務用語、サービス名との対応、処理滞留シナリオの説明 |
 | [Architecture](docs/architecture.md) | System、Kafka、永続化、Telemetry、市場ルール、簡略化 |
 | [学習ガイド](docs/datadog-learning-guide.md) | DSM の読み方と APM、ログ、Metrics との関係 |
 | [デモ Runbook](docs/demo-runbook.md) | Deploy、Operation、検証、Teardown |

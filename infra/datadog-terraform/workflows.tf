@@ -94,8 +94,8 @@ resource "datadog_workflow_automation" "single_step" {
 resource "datadog_workflow_automation" "reset_baseline" {
   count = var.enable_workflows ? 1 : 0
 
-  name        = "証券デモ - ベースラインに戻す"
-  description = "通常の注文フロー、基準価格でのザラバ（継続売買）、通常の買付余力反映、正常なプッシュ通知事業者の状態に戻します。"
+  name        = "証券デモ - 通常運転に戻す"
+  description = "取引所・買付余力・プッシュ通知を通常状態に戻し、通常の注文生成を再開します。履歴と使用済みの注文件数は保持します。"
   tags        = local.workflow_tags
   published   = true
 

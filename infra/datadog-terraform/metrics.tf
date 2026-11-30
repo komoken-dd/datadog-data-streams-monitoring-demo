@@ -84,3 +84,26 @@ resource "datadog_metric_metadata" "orders_unfilled_quantity" {
   short_name      = "未約定数量（株）"
   description     = "未約定の注文に残っている株数の現在値（銘柄・売買区分別）。売り殺到時に SELL の値が増え続ける場合は、ストップ安で約定できない注文が滞留しています。"
 }
+
+resource "datadog_metric_metadata" "post_execution" {
+  for_each = {
+    pending            = { label = "約定後の反映待ち", unit = "item" }
+    overdue            = { label = "約定後5秒超の反映待ち", unit = "item" }
+    oldest_pending_age = { label = "最古の約定後反映待ち", unit = "second" }
+  }
+  metric          = "demo.brokerage.post_execution.${each.key}"
+  type            = "gauge"
+  statsd_interval = 10
+  short_name      = each.value.label
+  unit            = each.value.unit
+  description     = "注文照会で確認した約定後の反映状態。stage=buying_power,trade_report,notification。通知は配信事業者の受付確認。保有残高・失効通知は含まない。"
+}
+
+resource "datadog_metric_metadata" "projection_snapshot_age" {
+  metric          = "demo.brokerage.projection.snapshot_age"
+  type            = "gauge"
+  statsd_interval = 10
+  short_name      = "業務集計の最終成功からの経過時間"
+  unit            = "second"
+  description     = "注文照会の業務集計が最後にDBから正常取得されてからの経過秒数。起動後の初回成功前は未観測。"
+}

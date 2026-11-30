@@ -12,7 +12,7 @@ require_exact_context "kind-brokerage-demo"
 readonly IMAGE_TAG="${IMAGE_TAG:-0.1.0}"
 readonly REPOSITORY_PREFIX="${REPOSITORY_PREFIX:-localhost/brokerage-demo}"
 readonly BROKERAGE_DEMO_IMAGE_SOURCE="${BROKERAGE_DEMO_IMAGE_SOURCE:-release}"
-readonly BROKERAGE_DEMO_DSM_FULL_TOPOLOGY="${BROKERAGE_DEMO_DSM_FULL_TOPOLOGY:-false}"
+readonly BROKERAGE_DEMO_DSM_FULL_TOPOLOGY="${BROKERAGE_DEMO_DSM_FULL_TOPOLOGY:-true}"
 
 require_boolean BROKERAGE_DEMO_DSM_FULL_TOPOLOGY
 require_image_source "${BROKERAGE_DEMO_IMAGE_SOURCE}"

@@ -1,0 +1,468 @@
+[
+  {
+    "definition": {
+      "requests": [
+        {
+          "display_type": "line",
+          "q": "avg:demo.brokerage.market.price{env:$env.value} by {symbol}",
+          "style": {
+            "line_type": "solid",
+            "line_width": "thick",
+            "palette": "cool"
+          }
+        },
+        {
+          "display_type": "line",
+          "on_right_yaxis": true,
+          "q": "avg:demo.brokerage.market.price_change_pct{env:$env.value} by {symbol}",
+          "style": {
+            "line_type": "dashed",
+            "line_width": "normal",
+            "palette": "orange"
+          }
+        }
+      ],
+      "show_legend": true,
+      "title": "株価 · 銘柄別（右軸: 騰落率 %）",
+      "type": "timeseries"
+    },
+    "layout": {
+      "x": 0,
+      "y": 0,
+      "width": 6,
+      "height": 4
+    }
+  },
+  {
+    "definition": {
+      "description": "実線: 未約定注文の件数。破線・右軸: 未約定株数。",
+      "requests": [
+        {
+          "display_type": "line",
+          "q": "sum:demo.brokerage.orders.working{env:$env.value} by {symbol,side}",
+          "style": {
+            "line_type": "solid",
+            "line_width": "thick",
+            "palette": "cool"
+          }
+        },
+        {
+          "display_type": "line",
+          "on_right_yaxis": true,
+          "q": "sum:demo.brokerage.orders.unfilled_quantity{env:$env.value} by {symbol,side}",
+          "style": {
+            "line_type": "dashed",
+            "line_width": "normal",
+            "palette": "purple"
+          }
+        }
+      ],
+      "show_legend": true,
+      "title": "未約定注文と未約定数量 · 銘柄と売買区分（現在）",
+      "type": "timeseries"
+    },
+    "layout": {
+      "x": 6,
+      "y": 0,
+      "width": 6,
+      "height": 4
+    }
+  },
+  {
+    "definition": {
+      "description": "棒: 拒否理由別の件数。赤の太線: INSUFFICIENT_BUYING_POWER（「売ったのに買えない」症状）。破線・右軸: 乗り換え取引（売却し、その代金で買付）の結果別件数。",
+      "requests": [
+        {
+          "display_type": "bars",
+          "q": "sum:demo.brokerage.orders.rejected{env:$env.value} by {reason}.as_count()",
+          "style": {
+            "line_type": "solid",
+            "line_width": "normal",
+            "palette": "orange"
+          }
+        },
+        {
+          "display_type": "line",
+          "q": "sum:demo.brokerage.orders.rejected{env:$env.value,reason:insufficient_buying_power}.as_count()",
+          "style": {
+            "line_type": "solid",
+            "line_width": "thick",
+            "palette": "red"
+          }
+        },
+        {
+          "display_type": "line",
+          "on_right_yaxis": true,
+          "q": "sum:demo.brokerage.simulator.switch_trades{env:$env.value} by {result}.as_count()",
+          "style": {
+            "line_type": "dashed",
+            "line_width": "normal",
+            "palette": "cool"
+          }
+        }
+      ],
+      "show_legend": true,
+      "title": "拒否理由別と乗り換え取引の結果",
+      "type": "timeseries"
+    },
+    "layout": {
+      "x": 0,
+      "y": 4,
+      "width": 6,
+      "height": 4
+    }
+  },
+  {
+    "definition": {
+      "description": "破線・右軸: 買付余力に未反映の約定件数（現在）。",
+      "requests": [
+        {
+          "display_type": "line",
+          "q": "p50:demo.brokerage.buying_power.reflection_delay{env:$env.value}",
+          "style": {
+            "line_type": "solid",
+            "line_width": "normal",
+            "palette": "green"
+          }
+        },
+        {
+          "display_type": "line",
+          "q": "p95:demo.brokerage.buying_power.reflection_delay{env:$env.value}",
+          "style": {
+            "line_type": "solid",
+            "line_width": "normal",
+            "palette": "orange"
+          }
+        },
+        {
+          "display_type": "line",
+          "q": "p99:demo.brokerage.buying_power.reflection_delay{env:$env.value}",
+          "style": {
+            "line_type": "solid",
+            "line_width": "thick",
+            "palette": "warm"
+          }
+        },
+        {
+          "display_type": "line",
+          "on_right_yaxis": true,
+          "q": "sum:demo.brokerage.buying_power.unreflected_executions{env:$env.value}",
+          "style": {
+            "line_type": "dashed",
+            "line_width": "normal",
+            "palette": "purple"
+          }
+        }
+      ],
+      "show_legend": true,
+      "title": "買付余力 反映遅延 · p50 / p95 / p99 と未反映約定",
+      "type": "timeseries"
+    },
+    "layout": {
+      "x": 6,
+      "y": 4,
+      "width": 6,
+      "height": 4
+    }
+  },
+  {
+    "definition": {
+      "description": "破線・右軸: 通知配信遅延 p95。",
+      "requests": [
+        {
+          "display_type": "bars",
+          "q": "sum:demo.brokerage.notifications.delivered{env:$env.value} by {notification_type}.as_count()",
+          "style": {
+            "line_type": "solid",
+            "line_width": "normal",
+            "palette": "green"
+          }
+        },
+        {
+          "display_type": "line",
+          "q": "sum:demo.brokerage.notifications.retry_attempts{env:$env.value} by {notification_type}.as_count()",
+          "style": {
+            "line_type": "solid",
+            "line_width": "normal",
+            "palette": "orange"
+          }
+        },
+        {
+          "display_type": "line",
+          "q": "sum:demo.brokerage.notifications.dead_letter.events{env:$env.value} by {failure_category}.as_count()",
+          "style": {
+            "line_type": "solid",
+            "line_width": "thick",
+            "palette": "red"
+          }
+        },
+        {
+          "display_type": "line",
+          "on_right_yaxis": true,
+          "q": "p95:demo.brokerage.notifications.delivery_delay{env:$env.value}",
+          "style": {
+            "line_type": "dashed",
+            "line_width": "normal",
+            "palette": "purple"
+          }
+        }
+      ],
+      "show_legend": true,
+      "title": "通知 · 配信・再試行・デッドレター",
+      "type": "timeseries"
+    },
+    "layout": {
+      "x": 0,
+      "y": 8,
+      "width": 6,
+      "height": 4
+    }
+  },
+  {
+    "definition": {
+      "description": "架空の外部プッシュ通知事業者からの応答。事業者の障害はまずここに現れます。",
+      "requests": [
+        {
+          "display_type": "bars",
+          "q": "sum:demo.brokerage.push_gateway.requests{env:$env.value} by {result}.as_count()",
+          "style": {
+            "line_type": "solid",
+            "line_width": "normal",
+            "palette": "dog_classic"
+          }
+        }
+      ],
+      "show_legend": true,
+      "title": "プッシュゲートウェイ · 結果別リクエスト",
+      "type": "timeseries"
+    },
+    "layout": {
+      "x": 6,
+      "y": 8,
+      "width": 6,
+      "height": 4
+    }
+  },
+  {
+    "definition": {
+      "description": "棒: HTTP リクエストエラー。線・右軸: p95 レイテンシー。買付余力は注文受付の前に同期処理で拘束されます。",
+      "requests": [
+        {
+          "display_type": "bars",
+          "q": "sum:trace.servlet.request.errors{env:$env.value,service:order-service} by {service}.as_count()",
+          "style": {
+            "line_type": "solid",
+            "line_width": "normal",
+            "palette": "warm"
+          }
+        },
+        {
+          "display_type": "bars",
+          "q": "sum:trace.servlet.request.errors{env:$env.value,service:buying-power-service} by {service}.as_count()",
+          "style": {
+            "line_type": "solid",
+            "line_width": "normal",
+            "palette": "orange"
+          }
+        },
+        {
+          "display_type": "line",
+          "on_right_yaxis": true,
+          "q": "p95:trace.servlet.request{env:$env.value,service:order-service} by {service}",
+          "style": {
+            "line_type": "solid",
+            "line_width": "normal",
+            "palette": "purple"
+          }
+        },
+        {
+          "display_type": "line",
+          "on_right_yaxis": true,
+          "q": "p95:trace.servlet.request{env:$env.value,service:buying-power-service} by {service}",
+          "style": {
+            "line_type": "solid",
+            "line_width": "normal",
+            "palette": "cool"
+          }
+        }
+      ],
+      "show_legend": true,
+      "title": "APM · 同期の注文受付（order-service → buying-power-service）",
+      "type": "timeseries"
+    },
+    "layout": {
+      "x": 0,
+      "y": 12,
+      "width": 6,
+      "height": 4
+    }
+  },
+  {
+    "definition": {
+      "requests": [
+        {
+          "display_type": "bars",
+          "q": "sum:kafka.producer.record.error.rate{env:$env.value} by {service}",
+          "style": {
+            "line_type": "solid",
+            "line_width": "normal",
+            "palette": "warm"
+          }
+        },
+        {
+          "display_type": "line",
+          "q": "sum:kafka.producer.record.retry.rate{env:$env.value} by {service}",
+          "style": {
+            "line_type": "dashed",
+            "line_width": "normal",
+            "palette": "orange"
+          }
+        },
+        {
+          "display_type": "line",
+          "on_right_yaxis": true,
+          "q": "avg:kafka.producer.request.latency.avg{env:$env.value} by {service}",
+          "style": {
+            "line_type": "solid",
+            "line_width": "thick",
+            "palette": "purple"
+          }
+        }
+      ],
+      "show_legend": true,
+      "title": "Kafka クライアント · プロデューサのエラー・リトライ・リクエストレイテンシー",
+      "type": "timeseries"
+    },
+    "layout": {
+      "x": 6,
+      "y": 12,
+      "width": 6,
+      "height": 4
+    }
+  },
+  {
+    "definition": {
+      "requests": [
+        {
+          "display_type": "line",
+          "q": "sum:kubernetes_state.container.ready{kube_namespace:brokerage-demo,kube_app_name:kafka} by {pod_name}",
+          "style": {
+            "line_type": "solid",
+            "line_width": "thick",
+            "palette": "green"
+          }
+        },
+        {
+          "display_type": "bars",
+          "on_right_yaxis": true,
+          "q": "max:kubernetes.containers.restarts{kube_namespace:brokerage-demo,kube_app_name:kafka} by {pod_name}",
+          "style": {
+            "line_type": "solid",
+            "line_width": "normal",
+            "palette": "warm"
+          }
+        }
+      ],
+      "show_legend": true,
+      "title": "Kubernetes 上の Kafka ブローカー · Ready 状態と再起動",
+      "type": "timeseries"
+    },
+    "layout": {
+      "x": 0,
+      "y": 16,
+      "width": 6,
+      "height": 4
+    }
+  },
+  {
+    "definition": {
+      "requests": [
+        {
+          "display_type": "line",
+          "q": "avg:kubernetes.cpu.usage.total{kube_namespace:brokerage-demo,kube_app_name:kafka} by {pod_name}",
+          "style": {
+            "line_type": "solid",
+            "line_width": "normal",
+            "palette": "cool"
+          }
+        },
+        {
+          "display_type": "line",
+          "on_right_yaxis": true,
+          "q": "avg:kubernetes.memory.working_set{kube_namespace:brokerage-demo,kube_app_name:kafka} by {pod_name}",
+          "style": {
+            "line_type": "solid",
+            "line_width": "normal",
+            "palette": "purple"
+          }
+        }
+      ],
+      "show_legend": true,
+      "title": "Kubernetes 上の Kafka ブローカー · CPU とメモリ",
+      "type": "timeseries"
+    },
+    "layout": {
+      "x": 6,
+      "y": 16,
+      "width": 6,
+      "height": 4
+    }
+  },
+  {
+    "definition": {
+      "requests": [
+        {
+          "display_type": "line",
+          "q": "max:kubernetes_state.deployment.replicas_desired{env:$env.value,kube_namespace:brokerage-demo} by {kube_deployment}",
+          "style": {
+            "line_type": "dashed",
+            "line_width": "normal",
+            "palette": "cool"
+          }
+        },
+        {
+          "display_type": "line",
+          "q": "max:kubernetes_state.deployment.replicas_ready{env:$env.value,kube_namespace:brokerage-demo} by {kube_deployment}",
+          "style": {
+            "line_type": "solid",
+            "line_width": "thick",
+            "palette": "green"
+          }
+        }
+      ],
+      "show_legend": true,
+      "title": "アプリケーション Deployment · 希望レプリカ数と Ready レプリカ数",
+      "type": "timeseries"
+    },
+    "layout": {
+      "x": 0,
+      "y": 20,
+      "width": 6,
+      "height": 4
+    }
+  },
+  {
+    "definition": {
+      "requests": [
+        {
+          "display_type": "bars",
+          "q": "max:kubernetes.containers.restarts{env:$env.value,kube_namespace:brokerage-demo} by {kube_deployment,pod_name}",
+          "style": {
+            "line_type": "solid",
+            "line_width": "normal",
+            "palette": "warm"
+          }
+        }
+      ],
+      "show_legend": true,
+      "title": "アプリケーションコンテナ · 再起動",
+      "type": "timeseries"
+    },
+    "layout": {
+      "x": 6,
+      "y": 20,
+      "width": 6,
+      "height": 4
+    }
+  }
+]

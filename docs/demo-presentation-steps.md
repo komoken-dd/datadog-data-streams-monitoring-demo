@@ -1,297 +1,111 @@
-# Demo Scenarios and Presentation Steps
+# Demo scenarios and presentation steps
 
-This guide describes the five scenarios and a repeatable presentation built
-from them. Use the [demo runbook](demo-runbook.md) for deployment and recovery
-commands.
+The primary story is **寄付き・相場急変時の処理滞留**. The audience sees
+**注文・約定モニタリング**, an operational dashboard for the brokerage's on-call
+engineer. The presenter uses the separate **注文フローデモ · 操作・準備** dashboard.
+See the [Japanese dashboard guide](dashboard-guide.ja.md) for each section's
+question, decision, and measurement boundary, and the
+[business guide](business-guide.ja.md) for terminology and service roles.
 
-Each scenario can be started from the dashboard's **デモ操作** (Operator Controls) tab
-when Workflow Automation is enabled, or with the CLI:
+## Prepare
+
+1. Confirm all ten applications, Kafka, PostgreSQL and Datadog are Ready.
+2. In the presenter dashboard, check the remaining order budget. The epoch
+   admits up to 50,000 unique submissions. Rotate the complete Kafka/DB epoch
+   before the session if necessary; follow the [runbook](demo-runbook.md#resetting-a-demo-epoch).
+3. Run **通常運転に戻す**. This restores the exchange, buying-power processing
+   and push provider and starts normal order generation. It preserves history.
+4. Open the customer dashboard with the intended `env` and a recent 15-minute
+   window. The current-state cards explicitly use the latest one-minute window;
+   charts and logs follow the selected time range.
+5. Wait for fresh business snapshots, low pending counts and low pathway latency.
+   Missing data is not zero. Do not present a stopped or uninstrumented pipeline
+   as healthy simply because it has no errors.
+
+## Main demonstration: about eight minutes
+
+| Step | Operator action | Customer dashboard | Explanation |
+|---|---|---|---|
+| Normal state | 通常運転に戻す | Section 1: fresh snapshot, no sustained overdue work. Section 2: incoming flow and consumer progress | The question is whether confirmed executions reach downstream business processing promptly |
+| Build backlog | 買付余力の反映遅延, then 寄付き集中 · 60秒 | Section 2: intake during pre-open, then a burst of executions | Pre-open unfilled orders are expected auction waiting, distinct from post-execution processing backlog |
+| Identify impact | After the auction, wait for metrics | Section 1: overdue buying-power reflections and oldest pending age. Section 2: compare recipients | Identify the affected business function before selecting a technical service |
+| Locate delay | No additional fault injection | Section 3: full pathway, its segments, APM handler time, final topic lag | The final queue can have zero lag while the information arriving there is already delayed upstream |
+| Investigate | Open a graph's trace/log link or DSM | Section 3 and order history in section 5 | Carry the affected time range and target service into detailed investigation |
+| Recover | 通常運転に戻す | Section 4: pending counts and oldest ages drain; newly received messages have low pathway latency | Prove recovery by processing the remaining work, preserving the data |
+| Finish | 注文フロー停止 | Remaining accepted orders continue to complete | Conserve the admission budget between demonstrations |
+
+The opening auction occurs after 60 seconds of pre-open intake. The buying-power
+slowdown remains enabled until recovery even after intake returns to baseline.
+Collecting screenshots is additional to the presentation time.
+
+### What DSM adds in this demonstration
+
+```text
+exchange-gateway-simulator → brokerage.executions.v1 → buying-power-service
+  → brokerage.buying-power.updated.v1 → order-state-service
+```
+
+The full-path query filters on `visited_queues:brokerage.buying-power.updated.v1`
+to distinguish this route from executions sent directly to order inquiry.
+Compare elapsed time across the route with the delivery edges, internal service
+processing and queue-specific progress. Kafka Consumer Integration can expose
+lag; APM can expose the deliberately injected slow handler. The demonstration
+shows how these observations relate along a multi-hop business pathway.
+
+The injected delay is 2.5 seconds per execution or expiry. Do not claim the APM
+handler latency stays normal in this combined scenario. Individual p95 values
+cannot be added to compute full-path p95. The DSM endpoint is the projection's
+consume checkpoint, not its database commit.
+
+The business-state cards count executions for which the projection has not yet
+received an outcome. Buying-power reflection, report issuance and notification
+provider acceptance are distinct outcomes; notifications do not imply customer
+viewing. The five-second criterion is a demonstration value, not a financial
+industry standard or customer contractual SLO. Holdings completion is checked
+by smoke receipts; its consumer progress is shown in section 2.
+
+### Screenshot sequence for sales material
+
+Capture the same execution session and preserve the affected time range when
+comparing charts:
+
+1. Normal: business-state cards, snapshot freshness and incoming flow.
+2. Impact: overdue work and its oldest age, alongside recipient progress.
+3. Attribution: full pathway, delivery segments, handler time and final lag.
+4. Detailed investigation: responsible service's trace or logs.
+5. Recovery: pending work drains and new pathway samples return to low latency.
+
+The history list includes resolved work. It is not a live list of all pending
+executions. Order/account filters apply to that history, not aggregate metrics.
+
+## Other scenarios
+
+The presenter dashboard retains all seven controls and supplementary charts.
+The CLI equivalents use the same authenticated ClusterIP endpoints:
 
 ```bash
 scripts/demo-control <kind|eks> <baseline|stop|opening-rush|sell-off|buying-power-delay|push-outage|redrive>
 ```
 
-| Dashboard button | CLI action | Calls |
+| Control | Behavior | Recovery |
 |---|---|---|
-| **ベースラインに戻す** | `baseline` | `order-flow-simulator` `/internal/demo/baseline`, `exchange-gateway-simulator` `/internal/demo/reset`, `buying-power-service` `/internal/demo/recover`, `push-gateway-simulator` `/internal/demo/recover` |
-| **注文フロー停止** | `stop` | `order-flow-simulator` `/internal/demo/stop` |
-| **寄付き集中 · 60秒** | `opening-rush` | `order-flow-simulator` `/internal/demo/opening-rush` |
-| **材料による売り殺到 · D105** | `sell-off` | `order-flow-simulator` `/internal/demo/sell-off` |
-| **買付余力の反映遅延** | `buying-power-delay` | `buying-power-service` `/internal/demo/delay` |
-| **プッシュ通知事業者の障害** | `push-outage` | `push-gateway-simulator` `/internal/demo/outage` |
-| **未達通知の再送 (Redrive)** | `redrive` | `exception-management-service` `/internal/demo/redrive` |
-
-The dashboard's **デモ概要** (Demo Overview) tab has five groups referenced below:
-**1 · Executive Summary**, **2 · Business Flow & Market**,
-**3 · Orders Requiring Attention**, **4 · Streaming & Application Diagnosis**,
-and **5 · Kafka & Kubernetes Runtime**.
-
-The numbers under "What you should see" were observed on a local kind
-deployment with the default settings (baseline 3 orders/s, three partitions).
-Treat them as approximate; they vary with timing, hardware, and how long each
-scenario runs.
-
-## Scenario reference
-
-### 1. Opening rush (寄付き集中)
-
-**Trigger:** **寄付き集中 · 60秒** or `opening-rush`.
-
-The simulator puts the exchange into a 60-second pre-open session and submits
-25 orders/s. Orders are accepted and reserved but do not fill. When the
-pre-open ends, the opening auction (板寄せ) matches them at one price and the
-exchange publishes a single burst of executions. The simulator then returns
-to baseline on its own.
-
-**Business effect:** this is the 9:00 open. Every order placed before the open
-executes at once, and buying power, holdings, trade reports, notifications,
-and order inquiry must all absorb the burst.
-
-**What you should see:**
-
-- **Working orders · now** rises to about 1,300 during the pre-open while
-  **Executions (約定)** stays flat.
-- At the auction, all of them fill in one burst.
-  **Unreflected buying-power executions · now** jumps to about 260 and drains
-  in about 12 seconds.
-- **Order to first execution · p50 / p95 / p99** shows the pre-open wait.
-- In DSM, consumer lag on `brokerage.executions.v1` rises briefly for the
-  fan-out consumer groups and drains without intervention. This is the
-  healthy case to contrast with scenario 2.
-
-### 2. Buying-power reflection delay (「売ったのに買えない」)
-
-**Trigger:** **買付余力の反映遅延** or `buying-power-delay`.
-
-`buying-power-service` adds 2,500 ms of processing to every execution and
-expiry it consumes. Other consumers of the same topic are unaffected.
-
-**Business effect:** executions are confirmed at the exchange, but sale
-proceeds are not yet reflected in buying power. A customer who sells and
-immediately buys with the proceeds (a switch trade) is rejected with
-`INSUFFICIENT_BUYING_POWER`: "I sold, but I can't buy."
-
-**What you should see:**
-
-- In DSM, `buying-power-service-v1` lag on `brokerage.executions.v1` grows by
-  about 3.5 messages/s, to about 420 after two minutes, while the other
-  consumer groups on the topic stay near zero. With 2-minute max rollups,
-  Datadog showed up to about 170 in the verification run; the exact value
-  depends on the rollup and time window.
-- **Unreflected buying-power executions · now** grows to about 420, and
-  **Oldest unreflected execution · now** reaches about 100 seconds.
-- **Buying-power reflection delay · p95** rises above the 5-second threshold
-  of the reflection-delay monitor.
-- **Rejects by reason and switch-trade results**: switch-trade BUY rejections
-  rise from about 1 per minute to about 8 per minute. In
-  **3 · Orders Requiring Attention**, the rejected-orders list shows
-  `INSUFFICIENT_BUYING_POWER` for the switch-trader accounts
-  (`A00451` to `A00500`).
-- In APM, `buying-power-service` consumer spans are slow, while the
-  synchronous reservation call inside `POST /orders` stays fast. The
-  bottleneck is the asynchronous reflection, not the order check.
-
-**Recovery:** **ベースラインに戻す** drained the lag in under 10 seconds in the
-verification run.
-
-### 3. Push provider outage and redrive
-
-**Trigger:** **プッシュ通知事業者の障害** or `push-outage`.
-
-The push gateway answers every request with HTTP 503 after about 800 ms.
-`notification-service` routes each failed notification to the 5-second retry
-topic, then the 30-second retry topic, then the DLT, and
-`exception-management-service` stores it.
-
-**Business effect:** trades are booked correctly, but customers are not told
-that their orders filled or expired.
-
-**What you should see:**
-
-- **Notifications · delivered, retried, and dead-lettered** shows retries
-  first; after about 40 seconds notifications reach the DLT.
-- **Push gateway · requests by result** switches to `unavailable`.
-- Undelivered notifications grow by about 4 per second.
-- **Redrive 待ちの通知 DLT · 現在** keeps growing while the
-  outage lasts (265 in the verification run) and the
-  **Unresolved notification dead letters** monitor alerts.
-- In DSM, the two retry topics and the DLT gain throughput, and the
-  `exception-management-service` DLT consumer appears on the map.
-- **通知 DLT の発生履歴 · 解決済みを含む** in
-  **3 · Orders Requiring Attention** lists historical affected orders. Delivered
-  notifications remain in this history; it is not a current unresolved list.
-
-**Recovery and redrive:** run **ベースラインに戻す** first so the push provider
-is healthy, then **未達通知の再送 (Redrive)**. The CLI prints the
-result, for example `{"redrivenCount":100,"remainingCount":165,...}`. Each call
-queues a bounded batch (default: up to 100 records with a five-second Kafka
-send budget and a 15-second database transaction timeout). Repeat
-while `remainingCount` is greater than zero; concurrent calls select separate
-batches. If a batch fails or times out, database changes for that batch roll
-back, and a subsequent call can retry it. Already acknowledged Kafka writes
-can still be delivered, so notification identity remains stable. The dead-letter count decreases
-when records are queued for retry, before delivery is confirmed. Confirm the
-delivery counter increases and the execution-notification pending gauge drains;
-that gauge does not include expiry notifications. Follow the order's delivery
-logs for both execution and expiry notifications. `GET /internal/exceptions`
-provides the current Redrive-waiting records through authenticated operator
-access. In the earlier verification run, delivery drained within about 12
-seconds. The simulated provider deduplicates `notification_id` within its
-in-memory bounded window; it does not guarantee lifetime exactly-once delivery
-across provider restarts. Redriving while the provider is still down sends
-notifications through the retry topics to the DLT again.
-
-### 4. Recovery
-
-**Trigger:** **ベースラインに戻す** or `baseline`.
-
-Reset restores baseline order flow, resets the exchange to a continuous
-session at base prices (cancelling any sell-off), removes the buying-power
-delay, and recovers the push provider.
-
-**What you should see:** consumer lag, unreflected executions, and working
-orders drain toward their baseline values. Executions and buying-power updates
-can temporarily rise while queued work drains. Percentile widgets can stay
-high until delayed samples leave the selected time window. Unresolved dead
-letters stay until you redrive them.
-
-### 5. News-driven sell-off (材料による売り殺到) and limit-down (ストップ安)
-
-**Trigger:** **材料による売り殺到 · D105** or `sell-off`.
-
-For 120 seconds the simulator adds about 25 sell orders/s for `D105` (Demo
-Semiconductor), mostly at market, on top of baseline traffic. The exchange
-pushes the price down until it reaches the daily lower limit.
-
-**Business effect:** holders rush to sell on bad news. Once the price hits
-limit-down, sell orders stop filling and pile up, and at the end the unfilled
-remainder expires. Customers see unfilled sell orders and then expiry
-notifications.
-
-**What you should see:**
-
-- **Market price · symbol** and **Market snapshot**: `D105` falls from 12,500
-  to about 11,260 after 15 seconds, to 10,000 after 30 seconds, and to the
-  limit-down price of 9,500 after about 40 to 45 seconds. The TSE limit width
-  for a base price between 10,000 and 15,000 yen is 3,000 yen. The limit-down
-  flag turns on.
-- While limit-down, sell orders do not fill. Between 105 and 120 seconds,
-  **Working orders · now** reaches about 2,600 and
-  **Unfilled SELL quantity · now** reaches about 1.1 to 1.5 million `D105`
-  shares.
-- At the end of the 120-second window, the unfilled sell orders expire with
-  reason `LIMIT_DOWN_UNFILLED`, the expired-orders list in
-  **3 · Orders Requiring Attention** fills up, and buying-power reservations
-  are released. `brokerage.orders.expired.v1` shows a burst in DSM, consumed
-  by `buying-power-service` and `notification-service`.
-- Records are keyed by `account_id`, so the `D105` burst is spread across
-  partitions instead of landing on a single symbol partition.
-
-`D105` stays at limit-down after the window until **ベースラインに戻す** resets
-the exchange.
-
-## Before presenting
-
-Confirm:
-
-- Baseline traffic is reaching Datadog.
-- All application Deployments and Kafka nodes are ready.
-- DSM shows the intended services and Kafka topics.
-- The dashboard time picker includes the last 15 minutes.
-- No screen contains credentials, organization administration pages, customer
-  information, or unrelated telemetry.
-
-## Core story
-
-### 1. Introduce the application
-
-Suggested explanation:
-
-> This is the order and buying-power flow of a fictional online brokerage,
-> instrumented with Datadog. The instruments, accounts, and prices are
-> fictional. Buying power is checked synchronously before an order is
-> accepted; Kafka fans out execution reports from the exchange to buying power,
-> holdings, trade reports, notifications, and order inquiry.
-
-Show the synchronous order path and the execution fan-out in DSM. Point out
-that the fan-out starts at the exchange, because the exchange is an external
-system whose execution reports arrive independently of the order request.
-
-### 2. Establish baseline
-
-Run **ベースラインに戻す**.
-
-In **1 · Executive Summary**, confirm:
-
-- Orders accepted and executions rise steadily.
-- Working orders and unreflected executions stay low.
-- Unresolved notification dead letters is zero.
-- Reflection and delivery delay p95 are low and stable.
-
-Explain the few baseline rejections: market BUYs reserve at the daily upper
-limit, and an account with a pending sell cannot sell the same shares again.
-
-### 3. Opening rush
-
-Run **寄付き集中 · 60秒** and narrate the pre-open accumulation,
-the auction burst, and the short lag that drains on its own.
-
-### 4. Buying-power reflection delay
-
-Run **買付余力の反映遅延**. Explain the evidence in this order:
-
-1. Switch-trade BUY rejections for insufficient buying power rise.
-2. Unreflected executions and the oldest unreflected age grow.
-3. DSM shows lag on `brokerage.executions.v1` for `buying-power-service-v1`
-   only.
-4. APM shows slow `buying-power-service` consumer spans while order intake
-   stays fast.
-
-The lesson: DSM identifies which consumer of a fan-out topic is behind, and
-business metrics show why it matters to customers.
-
-### 5. Investigate one order
-
-Choose one rejected switch-trade BUY or one order from the lifecycle list in
-**3 · Orders Requiring Attention**.
-
-- Set the dashboard's `account_id` or `order_id` template variable, or filter
-  logs by `@order_id`.
-- Find the switch trade's SELL execution and when its buying power was
-  reflected, relative to the rejected BUY.
-- Follow the related spans across HTTP and Kafka, and explain why the
-  execution trace starts at the exchange.
-- Explain that the account and order IDs are searchable in logs and spans but
-  are not metric tags.
-
-### 6. Restore the baseline
-
-Run **ベースラインに戻す** and show lag and unreflected executions draining.
-
-## Extended stories
-
-### 7. Push outage, DLT, and redrive
-
-Run **プッシュ通知事業者の障害**. Show retries, then dead letters, the DSM retry
-and DLT pathways, and the monitor. Run **ベースラインに戻す**, then
-**未達通知の再送 (Redrive)**, and show unresolved dead letters
-returning to zero with no push duplicates.
-
-Emphasize that only notifications have retry topics and a DLT. Orders are
-never re-sent automatically.
-
-### 8. Sell-off to limit-down
-
-Run **材料による売り殺到 · D105**. Show the price
-falling to limit-down, the unfilled sell quantity piling up, and the expiry
-burst at the end. Finish with **ベースラインに戻す**.
-
-## Closing points
-
-- DSM explains Kafka pathways, throughput, latency, and lag per consumer group.
-- APM explains time spent inside services, including the synchronous
-  buying-power check.
-- Logs and spans support high-cardinality account and order investigation.
-- Bounded custom metrics communicate current customer impact.
-- The sample demonstrates observability patterns, not production trading or
-  guaranteed atomic event publication.
+| 通常運転に戻す / `baseline` | Restores providers and starts baseline intake | Preserves history and the used budget |
+| 注文フロー停止 / `stop` | Stops new generation; accepted work continues | `baseline` resumes generation |
+| 寄付き集中 · 60秒 / `opening-rush` | 25 orders/s during a 60-second pre-open, followed by auction matching | Intake returns to baseline automatically |
+| 買付余力の反映遅延 / `buying-power-delay` | Adds 2.5 seconds to each execution/expiry consumed by buying power | `baseline` |
+| 材料による売り殺到 · D105 / `sell-off` | Sell pressure for 120 seconds; unmatched orders can expire at the lower limit | Intake returns to baseline automatically |
+| プッシュ通知事業者の障害 / `push-outage` | Provider returns 503 after about 800 ms; retry after 5 seconds, then 30 seconds, then DLT | `baseline`, followed by `redrive` |
+| 未達通知の再送 / `redrive` | Requeues up to 100 unresolved notifications per bounded batch | Repeat while `remainingCount > 0`, then confirm delivery |
+
+Sell-off demonstrates market-related unfilled orders. Do not describe a lack of
+buyers at the price limit as Kafka backlog. A switch-trade BUY can be rejected
+while sale proceeds await buying-power reflection; use order logs to explain the
+specific rejection rather than treating every rejection as a system failure.
+
+During a push outage, trading remains separate from customer notification.
+Restore the provider before redrive. DLT decreases when work is queued for retry,
+before delivery is confirmed. Check the delivery outcome and pending metrics;
+execution-only pending metrics do not cover expiry notifications. Concurrent
+redrive batches use disjoint rows, and retries preserve notification identity.
+For the bounded send/transaction budgets and replay behavior, see the
+[architecture](architecture.md) and [security guide](security-and-migration.md).

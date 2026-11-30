@@ -1,5 +1,8 @@
 # Architecture
 
+For business terminology and a Japanese explanation of the service roles, see
+the [business and service guide](business-guide.ja.md).
+
 ## Purpose and boundaries
 
 This project is a Kafka demo designed to make Datadog Data Streams
@@ -265,15 +268,12 @@ view, and the smoke test uses it to confirm end-to-end reflection.
 - The Datadog Admission Controller injects the pinned Java tracer into the
   Java application workloads. The tracer automatically instruments HTTP and
   Kafka.
-- DSM is enabled for every service except `order-state-service` by default,
-  because that projection consumes all nine topics and obscures the primary
-  path. Set `BROKERAGE_DEMO_DSM_FULL_TOPOLOGY=true` before deployment to
-  include it.
-- `order-state-service` is the only consumer of
-  `brokerage.buying-power.updated.v1`, `brokerage.trade-reports.issued.v1`, and
-  `brokerage.notifications.delivered.v1`, so those topics end at their
-  producers in the default DSM map. The full-topology setting adds the
-  consumer edges.
+- DSM is enabled for every service, including `order-state-service`, so
+  execution → buying-power update → projection can be observed as a multi-hop
+  pathway. `BROKERAGE_DEMO_DSM_FULL_TOPOLOGY=false` omits the projection if needed.
+- `order-state-service` consumes `brokerage.buying-power.updated.v1`,
+  `brokerage.trade-reports.issued.v1`, and `brokerage.notifications.delivered.v1`.
+  DSM measures arrival at its consumer checkpoint, not database commit.
 - APM traces follow the synchronous path from `order-flow-simulator` through
   `order-service` and `buying-power-service`. Outboxes persist the append-time
   W3C trace parent and restore it on `outbox.publish`, including after restart.

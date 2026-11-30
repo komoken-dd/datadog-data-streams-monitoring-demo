@@ -17,11 +17,16 @@ customer notifications, and order inquiry. It is intended for developers who
 know Kafka but are new to Datadog observability, including engineers who
 build trading systems.
 
+For the business terminology and the role of each service, start with the
+[business and service guide (Japanese)](docs/business-guide.ja.md).
+
 > [!IMPORTANT]
 > This is an independent learning project, not an official Datadog sample or a
 > production reference architecture. It uses no real market, customer,
 > account, or trading data. All instruments, accounts, orders, prices, and
 > executions are generated and fictional.
+
+See the [dashboard operator guide (Japanese)](docs/dashboard-guide.ja.md) for its audience, decision flow, and measurement boundaries.
 
 ## What you can learn
 
@@ -40,7 +45,7 @@ instrumentation mechanism to what appears in Datadog.
 
 The application contains ten Spring Boot services, nine Kafka topics managed
 by Strimzi, and PostgreSQL. The included Datadog Terraform creates a
-dashboard, three monitors, metric metadata and tag configurations, an APM
+two dashboards, four monitors, metric metadata and tag configurations, an APM
 retention filter, and, when enabled, seven Workflow Automation controls.
 
 The design follows real online-brokerage practice where it matters:
@@ -66,7 +71,7 @@ After deployment, you can:
 Dashboard and DSM screenshots from the previous version of this demo were
 removed and will be recaptured for the online-brokerage version.
 
-The dashboard's operator controls run the scenarios through Workflow
+The separate presenter dashboard's controls run the scenarios through Workflow
 Automation and an Agent-based Private Action Runner; the control endpoints
 remain ClusterIP-only. The context-validating `scripts/demo-control` CLI
 provides the same controls without Workflow Automation. See the
@@ -105,19 +110,19 @@ Load `DD_API_KEY`, `DD_APP_KEY`, and `DD_SITE` at runtime from a password manage
 or secret manager. Do not store resolved keys in the repository or shell
 history.
 
-The deployment scripts support verified multi-architecture GHCR release
-images, but no release containing the online-brokerage images has been
-published yet; the existing `v0.1.0` release predates this domain. Until a new
-release is available, build the images yourself as shown below. See the
-[container image policy](docs/container-images.md) for provenance and the
-release path.
+The [v0.4.0 release](https://github.com/komoken-dd/datadog-data-streams-monitoring-demo/releases/tag/v0.4.0)
+includes verified multi-architecture GHCR images for all ten brokerage services.
+The quick start below uses those images without a local application build.
+See the [runbook](docs/demo-runbook.md) for optional source builds and the
+[container image policy](docs/container-images.md) for provenance verification.
 
 ### Local Kubernetes with kind
 
 ```bash
+export BROKERAGE_DEMO_RELEASE="v0.4.0"
+gh auth status
 scripts/kind-up
-TARGET=kind scripts/build-images
-BROKERAGE_DEMO_IMAGE_SOURCE=self-built scripts/kind-deploy
+BROKERAGE_DEMO_IMAGE_SOURCE=release scripts/kind-deploy
 scripts/smoke-test kind
 ```
 
@@ -152,10 +157,10 @@ The Datadog Admission Controller injects a pinned Java tracer. It automatically
 instruments supported Kafka clients and propagates trace and DSM pathway
 context; application code does not create DSM checkpoints manually.
 
-DSM is enabled for every application except `order-state-service` by default,
-because that projection consumes all nine topics and can obscure the primary
-path. Set `BROKERAGE_DEMO_DSM_FULL_TOPOLOGY=true` before either deployment to
-include it. Structured logs carry account, order, and event context, while
+DSM is enabled for every application, including `order-state-service`, so the
+execution → buying-power update → order projection pathway can be followed
+across both Kafka topics. Set `BROKERAGE_DEMO_DSM_FULL_TOPOLOGY=false` before
+deployment to omit the projection from the map. Structured logs carry account, order, and event context, while
 attributes on active spans support order-level investigation without using
 unique IDs as metric tags.
 
@@ -165,7 +170,7 @@ conventions.
 
 ## Demo scenarios
 
-Use the dashboard's operator controls or the CLI fallback:
+Use the separate presenter dashboard's controls or the CLI fallback:
 
 ```bash
 scripts/demo-control <kind|eks> <baseline|stop|opening-rush|sell-off|buying-power-delay|push-outage|redrive>
@@ -187,6 +192,7 @@ expect.
 
 | Document | Purpose |
 |---|---|
+| [Business and service guide (Japanese)](docs/business-guide.ja.md) | Business terms, service roles, and the processing-backlog demo narrative |
 | [Architecture](docs/architecture.md) | System, Kafka, persistence, telemetry, market rules, and simplifications |
 | [Learning guide](docs/datadog-learning-guide.md) | How to read DSM and relate it to APM, logs, and metrics |
 | [Demo runbook](docs/demo-runbook.md) | Deployment, operation, validation, and teardown |

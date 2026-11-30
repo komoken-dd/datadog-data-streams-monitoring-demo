@@ -28,6 +28,13 @@ class OrderStateMetrics {
     private final AtomicLong unreflected = new AtomicLong();
     private final AtomicLong oldestUnreflectedAge = new AtomicLong();
     private final AtomicLong undelivered = new AtomicLong();
+    private final AtomicLong lastSnapshot = new AtomicLong();
+    private final Map<String, AtomicLong> pendingByStage = new LinkedHashMap<>();
+    private final Map<String, AtomicLong> overdueByStage = new LinkedHashMap<>();
+    private final Map<String, AtomicLong> oldestByStage = new LinkedHashMap<>();
+    // Demonstration criterion, not a contractual customer SLO.
+    static final long DELAY_THRESHOLD_SECONDS = 5;
+
 
     OrderStateMetrics(JdbcTemplate jdbc, MeterRegistry metrics) {
         this.jdbc = jdbc;
@@ -61,6 +68,24 @@ class OrderStateMetrics {
         Gauge.builder(MetricNames.NOTIFICATIONS_UNDELIVERED, undelivered, AtomicLong::doubleValue)
                 .description("Executions whose customer notification is pending, retrying, or dead-lettered")
                 .register(metrics);
+        for (String stage : List.of("buying_power", "trade_report", "notification")) {
+            pendingByStage.put(stage, stageGauge(metrics, "pending", stage));
+            overdueByStage.put(stage, stageGauge(metrics, "overdue", stage));
+            oldestByStage.put(stage, stageGauge(metrics, "oldest_pending_age", stage));
+        }
+        Gauge.builder("demo.brokerage.projection.snapshot_age", lastSnapshot, value ->
+                value.get() == 0 ? Double.NaN : Math.max(0, (System.currentTimeMillis() - value.get()) / 1000.0))
+                .baseUnit("seconds").description("Age of the last successful business-state database snapshot")
+                .register(metrics);
+
+    }
+
+    private AtomicLong stageGauge(MeterRegistry registry, String suffix, String stage) {
+        AtomicLong value = new AtomicLong();
+        Gauge.builder("demo.brokerage.post_execution." + suffix, value,
+                current -> lastSnapshot.get() == 0 ? Double.NaN : current.doubleValue())
+                .tag("stage", stage).register(registry);
+        return value;
     }
 
     @Scheduled(fixedDelay = 5000)
@@ -88,7 +113,24 @@ class OrderStateMetrics {
                 rs.getLong("unreflected"),
                 OrderStateStore.instant(rs, "oldest_unreflected_at"),
                 rs.getLong("undelivered")));
-        publish(working, backlog, Instant.now());
+        List<StageBacklog> stages = jdbc.query("""
+                select stage, count(*) as pending,
+                       count(*) filter (where executed_at < now() - (? * interval '1 second')) as overdue,
+                       min(executed_at) as oldest
+                  from order_state_service.executions
+                  cross join lateral (values
+                    ('buying_power', buying_power_reflected_at is null),
+                    ('trade_report', trade_report_issued_at is null),
+                    ('notification', notification_status <> 'DELIVERED')
+                  ) as outcome(stage, is_pending)
+                 where is_pending
+                 group by stage
+                """, (rs, row) -> new StageBacklog(rs.getString("stage"), rs.getLong("pending"),
+                        rs.getLong("overdue"), OrderStateStore.instant(rs, "oldest")), DELAY_THRESHOLD_SECONDS);
+        Instant now = Instant.now();
+        publish(working, backlog, now);
+        publishStages(stages, now);
+
     }
 
     void publish(List<WorkingAggregate> working, ExecutionBacklog backlog, Instant now) {
@@ -113,6 +155,24 @@ class OrderStateMetrics {
         unreflected.set(backlog.unreflected());
         oldestUnreflectedAge.set(ageSeconds(backlog.oldestUnreflectedAt(), now));
         undelivered.set(backlog.undelivered());
+    }
+
+    void publishStages(List<StageBacklog> stages, Instant now) {
+        pendingByStage.values().forEach(value -> value.set(0));
+        overdueByStage.values().forEach(value -> value.set(0));
+        oldestByStage.values().forEach(value -> value.set(0));
+        for (StageBacklog stage : stages) {
+            if (!pendingByStage.containsKey(stage.stage())) {
+                continue;
+            }
+            pendingByStage.get(stage.stage()).set(stage.pending());
+            overdueByStage.get(stage.stage()).set(stage.overdue());
+            oldestByStage.get(stage.stage()).set(ageSeconds(stage.oldest(), now));
+        }
+        lastSnapshot.set(now.toEpochMilli());
+    }
+
+    record StageBacklog(String stage, long pending, long overdue, Instant oldest) {
     }
 
     private static long ageSeconds(Instant since, Instant now) {

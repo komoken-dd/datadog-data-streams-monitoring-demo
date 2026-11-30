@@ -103,9 +103,9 @@ postgresql:
 datadog:
   registry: registry.datadoghq.com
   dsm:
-    # The state projection consumes every lifecycle topic and can obscure the
-    # primary flow. Set true when studying the complete consumer topology.
-    orderStateServiceEnabled: false
+    # Include the final consumer checkpoint of the execution -> buying-power
+    # update -> order projection pathway.
+    orderStateServiceEnabled: true
   namespace: datadog
   clusterName: brokerage-demo-kind
   clusterAgentReplicas: 2
