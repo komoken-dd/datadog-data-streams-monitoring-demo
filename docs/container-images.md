@@ -9,11 +9,11 @@ Strimzi, and Datadog directly from their official registries in either case.
 The recommended path does not require a private ECR registry and does not copy
 third-party images under the user's identity.
 
-No release containing the online-brokerage images has been published yet. The
-existing `v0.1.0` release predates the online-brokerage domain, so the
-self-built path is currently the only working path for these services. The
-release path described below becomes available once the maintainer publishes a
-new release.
+The [v0.4.0 release](https://github.com/komoken-dd/datadog-data-streams-monitoring-demo/releases/tag/v0.4.0)
+contains the ten brokerage images and the attested image lock
+`brokerage-demo-images-v0.4.0.json`. Select it with
+`BROKERAGE_DEMO_RELEASE=v0.4.0` and `BROKERAGE_DEMO_IMAGE_SOURCE=release`.
+Source builds remain available for application changes.
 
 ## Application images
 

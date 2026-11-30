@@ -33,7 +33,8 @@ repository and shell history.
 
 ## 2. Run locally with kind
 
-Building the images yourself is the currently working local path:
+Use [release images](#release-images) to deploy without a local application
+build. To modify and build the application source instead, use:
 
 ```bash
 scripts/kind-up
@@ -72,20 +73,17 @@ The deployment scripts also support verified multi-architecture GHCR release
 images:
 
 ```bash
-export BROKERAGE_DEMO_RELEASE="vX.Y.Z"
+export BROKERAGE_DEMO_RELEASE="v0.4.0"
 gh auth status
 scripts/kind-up
-scripts/kind-deploy
+BROKERAGE_DEMO_IMAGE_SOURCE=release scripts/kind-deploy
 scripts/smoke-test kind
 ```
 
-This path requires a GitHub Release whose image lock contains the ten
-brokerage services. No such release has been published yet. The existing
-`v0.1.0` release predates the online-brokerage domain and does not contain
-these images, so its lock fails validation. Use the self-built path until the
-maintainer publishes a new release. See the
-[container image policy](container-images.md) for what the release path
-verifies.
+The [v0.4.0 release](https://github.com/komoken-dd/datadog-data-streams-monitoring-demo/releases/tag/v0.4.0)
+includes all ten brokerage services and the attested image lock
+`brokerage-demo-images-v0.4.0.json`. See the
+[container image policy](container-images.md) for what the release path verifies.
 
 ### Build cache and reproducibility
 
@@ -265,8 +263,8 @@ kubectl config current-context
 
 ### Self-built images for EKS
 
-Until a release with the brokerage images is published, build and push all ten
-services to a registry the worker nodes can pull from, as one release unit:
+When deploying application changes instead of a published release, build and
+push all ten services to a registry the worker nodes can pull from, as one release unit:
 
 ```bash
 export REPOSITORY_PREFIX="REGISTRY/NAMESPACE/brokerage-demo"
@@ -288,12 +286,11 @@ Attestations. The person performing the build owns that trust decision.
 
 ### Release images
 
-Once a release containing the brokerage images exists, select it and
-authenticate the GitHub CLI so the deploy script can verify the release image
-lock's Artifact Attestation:
+Select the published brokerage release and authenticate the GitHub CLI so the
+deploy script can verify the release image lock's Artifact Attestation:
 
 ```bash
-export BROKERAGE_DEMO_RELEASE="vX.Y.Z"
+export BROKERAGE_DEMO_RELEASE="v0.4.0"
 gh auth status
 ```
 
@@ -332,6 +329,9 @@ The default deployment path creates these Kubernetes Secrets:
 |---|---|---|
 | `datadog` | `datadog-secret` | `api-key`, `app-key` |
 | `brokerage-demo` | `brokerage-demo-postgresql` | `password` |
+| `brokerage-demo` | `brokerage-demo-api-auth` | Operator and service tokens, plus their matching SHA-256 verifiers |
+| `brokerage-demo` | `brokerage-demo-db-<service>` for each of the seven database-backed services | `runtime-password`, `migration-password` |
+| `datadog` | `brokerage-demo-runner-http` | `http-token.json`, projecting the operator credential for Private HTTP Connections |
 
 On EKS, to provision the Datadog Secret from AWS Secrets Manager or another
 system, set `BROKERAGE_DEMO_CREATE_K8S_SECRETS=false`; the deployment script
@@ -341,6 +341,12 @@ selects a Secret name other than `datadog-secret`. Provision
 credentials are also managed externally. The script preserves that Secret when
 it already exists; otherwise it creates it from `POSTGRES_PASSWORD`.
 
+With `BROKERAGE_DEMO_CREATE_K8S_SECRETS=false`, provision every Secret in the
+table externally, including the application API, runtime/migration database,
+and runner credentials. See [security and migration](security-and-migration.md)
+for the credential boundaries, and `scripts/secret-manifest.py` and
+`scripts/runner-credential-secret.py` for the generated formats.
+
 ## 7. Deploy to EKS
 
 Set non-secret deployment context values and run the deployment inside the
@@ -349,13 +355,14 @@ credential-injected process:
 ```bash
 export BROKERAGE_DEMO_AWS_ACCOUNT_ID="EXPECTED_12_DIGIT_ACCOUNT_ID"
 export BROKERAGE_DEMO_EKS_CONTEXT="EXPECTED_KUBE_CONTEXT"
+export BROKERAGE_DEMO_RELEASE="v0.4.0"
 
-BROKERAGE_DEMO_IMAGE_SOURCE=self-built scripts/deploy eks
+BROKERAGE_DEMO_IMAGE_SOURCE=release scripts/deploy eks
 scripts/smoke-test eks
 ```
 
-With a published release, export `BROKERAGE_DEMO_RELEASE` and run
-`scripts/deploy eks` without `BROKERAGE_DEMO_IMAGE_SOURCE`.
+For self-built images, use the generated values file from section 5 and run
+`BROKERAGE_DEMO_IMAGE_SOURCE=self-built scripts/deploy eks` instead.
 
 On the self-built path, the script validates the exact ten-service set and
 every `tag@digest` reference in `deploy/values/values-self-built.json` and
@@ -513,9 +520,10 @@ scripts/datadog-terraform apply
 scripts/datadog-terraform output
 ```
 
-With workflows disabled, the plan creates 16 resources: the dashboard, three
-monitors, three distribution tag configurations, eight metric metadata entries,
-and the APM retention filter. `output` prints the dashboard URL.
+With workflows disabled, the plan creates two dashboards, four monitors,
+metric metadata/tag configurations and the APM retention filter. `output`
+prints both `dashboard_url` (customer operations) and `demo_operations_url`
+(presenter controls).
 
 The three `datadog_metric_tag_configuration` resources apply to their
 demo-specific metric names across the Datadog organization, not only to this
@@ -557,23 +565,23 @@ operators need the same Terraform state, configure an encrypted remote backend
 with access controls and locking instead of using the local-state wrapper
 unchanged.
 
-## Optional: show the full DSM consumer topology
+## DSM consumer topology
 
-The default DSM map omits `order-state-service`, whose projection consumes all
-nine topics and can obscure the primary business path. The
-`exception-management-service` pathway remains enabled, including redrive. To
-include the state projection as well, set the following when running either
-deployment command and keep the same setting for later redeployments:
-
-```bash
-export BROKERAGE_DEMO_DSM_FULL_TOPOLOGY=true
-```
-
-Unset it to return to the primary-flow map. See the
-[Datadog learning guide](datadog-learning-guide.md) before comparing the two
-views.
+All application consumers emit DSM data by default. Keep this setting for the
+multi-hop demonstration in the main dashboard’s pathway investigation section. Setting
+`BROKERAGE_DEMO_DSM_FULL_TOPOLOGY=false` before deployment omits
+`order-state-service` and its final consumer edges. See the
+[Datadog learning guide](datadog-learning-guide.md#multi-hop-pathway-and-topology).
 
 ## 9. Run the scenarios
+
+Before presenting, check **注文フローデモ · 操作・準備 → 注文上限までの残り件数**. The used and
+remaining counts describe the current synthetic epoch, not the selected
+period's order count. A low remaining count requires preparation before the
+session; follow [Resetting a demo epoch](#resetting-a-demo-epoch). Baseline
+recovery does not delete history or replenish the budget. After presenting,
+run **注文フロー停止** so idle generation does not consume the remaining budget.
+
 
 Use the dashboard button when workflows are enabled, or run the equivalent CLI
 command. The CLI verifies the Kubernetes context, opens a temporary

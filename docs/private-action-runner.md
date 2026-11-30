@@ -85,12 +85,28 @@ In the Connection's request headers, map `Authorization` to
 and Token Auth does not add token headers automatically. See
 https://docs.datadoghq.com/actions/connections/http/.
 
+The common form values for all five connections are:
+
+| Field | Value |
+|---|---|
+| Use a Private Action Runner | Enabled; select the runner for the target cluster |
+| Authentication Type | `Token Auth` |
+| Token Name | `Authorization` |
+| Path to Token Location | `/etc/datadog-agent/brokerage-credentials/http-token.json` |
+| Request Headers | Name: `Authorization`; value: `{{ Authorization }}` |
+| Test URL | `GET /actuator/info` |
+
+Use **Create & Test** and confirm HTTP 200 for each connection. If the test
+reports `Your session login time is beyond the permitted threshold`, sign out
+of Datadog, sign in again, reopen the saved connection, and retry **Test**.
+That message concerns the browser login session; the connection remains saved.
+
 | Suggested name | Base URL | Terraform variable | Used by |
 |---|---|---|---|
-| `brokerage-demo-simulator` | `http://order-flow-simulator.brokerage-demo.svc.cluster.local:8080` | `simulator_connection_id` | ベースラインに戻す, 注文フロー停止, 寄付き集中, 材料による売り殺到 |
-| `brokerage-demo-exchange` | `http://exchange-gateway-simulator.brokerage-demo.svc.cluster.local:8080` | `exchange_connection_id` | ベースラインに戻す |
-| `brokerage-demo-buying-power` | `http://buying-power-service.brokerage-demo.svc.cluster.local:8080` | `buying_power_connection_id` | ベースラインに戻す, 買付余力の反映遅延 |
-| `brokerage-demo-push-gateway` | `http://push-gateway-simulator.brokerage-demo.svc.cluster.local:8080` | `push_gateway_connection_id` | ベースラインに戻す, プッシュ通知事業者の障害 |
+| `brokerage-demo-simulator` | `http://order-flow-simulator.brokerage-demo.svc.cluster.local:8080` | `simulator_connection_id` | 通常運転に戻す, 注文フロー停止, 寄付き集中, 材料による売り殺到 |
+| `brokerage-demo-exchange` | `http://exchange-gateway-simulator.brokerage-demo.svc.cluster.local:8080` | `exchange_connection_id` | 通常運転に戻す |
+| `brokerage-demo-buying-power` | `http://buying-power-service.brokerage-demo.svc.cluster.local:8080` | `buying_power_connection_id` | 通常運転に戻す, 買付余力の反映遅延 |
+| `brokerage-demo-push-gateway` | `http://push-gateway-simulator.brokerage-demo.svc.cluster.local:8080` | `push_gateway_connection_id` | 通常運転に戻す, プッシュ通知事業者の障害 |
 | `brokerage-demo-exception` | `http://exception-management-service.brokerage-demo.svc.cluster.local:8080` | `exception_connection_id` | 未達通知の再送 (Redrive) |
 
 These are the same five hostnames as the Helm chart's PAR `http_allowlist`.
@@ -125,11 +141,11 @@ The five IDs are optional only while `enable_workflows` is false. Terraform
 rejects missing, zero, or malformed IDs when workflows are enabled.
 
 Apply creates seven workflows, each with a dashboard button on the
-**デモ操作** (Operator Controls) tab:
+**注文フローデモ · 操作・準備** dashboard:
 
 | Workflow | Button | Endpoint |
 |---|---|---|
-| 証券デモ - ベースラインに戻す | **ベースラインに戻す** | Four steps: simulator `/internal/demo/baseline`, exchange `/internal/demo/reset`, buying-power `/internal/demo/recover`, push gateway `/internal/demo/recover` |
+| 証券デモ - 通常運転に戻す | **通常運転に戻す** | Four steps: simulator `/internal/demo/baseline`, exchange `/internal/demo/reset`, buying-power `/internal/demo/recover`, push gateway `/internal/demo/recover` |
 | 証券デモ - 注文フロー停止 | **注文フロー停止** | simulator `/internal/demo/stop` |
 | 証券デモ - 寄付き集中 | **寄付き集中 · 60秒** | simulator `/internal/demo/opening-rush` |
 | 証券デモ - 材料による売り殺到 · D105 | **材料による売り殺到 · D105** | simulator `/internal/demo/sell-off` |
@@ -137,7 +153,7 @@ Apply creates seven workflows, each with a dashboard button on the
 | 証券デモ - プッシュ通知事業者の障害 | **プッシュ通知事業者の障害** | push gateway `/internal/demo/outage` |
 | 証券デモ - 未達通知の再送 (Redrive) | **未達通知の再送 (Redrive)** | exception management `/internal/demo/redrive` |
 
-After apply, run **ベースラインに戻す** (Reset to Baseline) from **デモ操作** (Operator Controls) and verify its
+After apply, run **通常運転に戻す** (Reset to Baseline) from **注文フローデモ · 操作・準備** and verify its
 Workflow run history before trying the other scenarios.
 
 ## Official documentation

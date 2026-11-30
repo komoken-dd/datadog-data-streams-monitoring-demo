@@ -11,3 +11,7 @@ output "workflow_ids" {
     },
   ) : {}
 }
+
+output "demo_operations_url" {
+  value = datadog_dashboard_json.demo_operations.url
+}

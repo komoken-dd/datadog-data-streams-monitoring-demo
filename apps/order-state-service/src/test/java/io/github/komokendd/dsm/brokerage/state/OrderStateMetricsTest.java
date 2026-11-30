@@ -62,6 +62,34 @@ class OrderStateMetricsTest {
         assertThat(registry.find(MetricNames.ORDERS_WORKING).tag("symbol", "X999").gauge()).isNull();
     }
 
+    @Test
+    void distinguishesMissingSnapshotFromAnEmptyBacklog() {
+        assertThat(registry.get("demo.brokerage.projection.snapshot_age").gauge().value()).isNaN();
+        assertThat(stageGauge("pending", "buying_power")).isNaN();
+        metrics.publishStages(List.of(), Instant.now());
+        assertThat(stageGauge("pending", "buying_power")).isZero();
+        assertThat(stageGauge("overdue", "notification")).isZero();
+        assertThat(registry.get("demo.brokerage.projection.snapshot_age").gauge().value()).isLessThan(2);
+    }
+
+    @Test
+    void publishesStageSpecificImpactAndClearsRecoveredStages() {
+        metrics.publishStages(List.of(
+                new OrderStateMetrics.StageBacklog("buying_power", 10, 7, NOW.minusSeconds(20)),
+                new OrderStateMetrics.StageBacklog("notification", 2, 1, NOW.minusSeconds(8))), NOW);
+        assertThat(stageGauge("pending", "buying_power")).isEqualTo(10);
+        assertThat(stageGauge("overdue", "buying_power")).isEqualTo(7);
+        assertThat(stageGauge("oldest_pending_age", "buying_power")).isEqualTo(20);
+        assertThat(stageGauge("pending", "trade_report")).isZero();
+        metrics.publishStages(List.of(), NOW.plusSeconds(30));
+        assertThat(stageGauge("pending", "buying_power")).isZero();
+        assertThat(stageGauge("oldest_pending_age", "notification")).isZero();
+    }
+
+    private double stageGauge(String metric, String stage) {
+        return registry.get("demo.brokerage.post_execution." + metric).tag("stage", stage).gauge().value();
+    }
+
     private double gauge(String name, String symbol, String side) {
         return registry.get(name).tag("symbol", symbol).tag("side", side).gauge().value();
     }

@@ -1,0 +1,953 @@
+{
+  "title": "注文・約定モニタリング",
+  "description": "証券システムの運用担当・当番SRE向け。寄付き・流入増加時に、約定後の業務反映待ちを把握し、配信先比較から遅延区間、APM・ログの調査へ進む。",
+  "layout_type": "ordered",
+  "reflow_type": "fixed",
+  "template_variables": [
+    {
+      "available_values": [
+        "${environment}"
+      ],
+      "defaults": [
+        "${environment}"
+      ],
+      "name": "env",
+      "prefix": "env"
+    },
+    {
+      "defaults": [
+        "*"
+      ],
+      "name": "order_id",
+      "prefix": "@order_id"
+    },
+    {
+      "defaults": [
+        "*"
+      ],
+      "name": "account_id",
+      "prefix": "@account_id"
+    }
+  ],
+  "widgets": [
+    {
+      "definition": {
+        "type": "note",
+        "content": "**対象：システム運用担当・当番 SRE**　寄付き・流入増加時に、約定後の反映待ちを把握し、遅延する配信先と調査対象を特定します。上から順に確認してください。",
+        "background_color": "blue",
+        "font_size": "14",
+        "text_align": "left",
+        "show_tick": false
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 2
+      }
+    },
+    {
+      "definition": {
+        "type": "group",
+        "title": "1 · 現在、約定後の反映は遅れていないか",
+        "layout_type": "ordered",
+        "show_title": true,
+        "background_color": "transparent",
+        "widgets": [
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "買付余力 · 5秒超の反映待ち",
+              "description": "約定後5秒を超え、完了通知が注文照会に未到達の約定件数。デモ用の判定基準。",
+              "requests": [
+                {
+                  "q": "max:demo.brokerage.post_execution.overdue{env:$env.value,stage:buying_power}.fill(null)",
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "value": 0,
+                      "palette": "white_on_red"
+                    },
+                    {
+                      "comparator": "=",
+                      "value": 0,
+                      "palette": "white_on_green"
+                    }
+                  ]
+                }
+              ],
+              "autoscale": false,
+              "precision": 0,
+              "time": {
+                "live_span": "1m"
+              },
+              "custom_unit": "件"
+            },
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "width": 4,
+              "height": 2
+            }
+          },
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "買付余力 · 最古の反映待ち",
+              "description": "現在残っている反映待ちの経過時間。完了済みの処理時間とは別の指標。",
+              "requests": [
+                {
+                  "q": "max:demo.brokerage.post_execution.oldest_pending_age{env:$env.value,stage:buying_power}.fill(null)",
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "value": 5,
+                      "palette": "white_on_red"
+                    },
+                    {
+                      "comparator": "<=",
+                      "value": 5,
+                      "palette": "white_on_green"
+                    }
+                  ]
+                }
+              ],
+              "autoscale": false,
+              "precision": 0,
+              "time": {
+                "live_span": "1m"
+              },
+              "custom_unit": "秒"
+            },
+            "layout": {
+              "x": 0,
+              "y": 2,
+              "width": 4,
+              "height": 2
+            }
+          },
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "取引報告書 · 5秒超の反映待ち",
+              "description": "約定後5秒を超え、完了通知が注文照会に未到達の約定件数。デモ用の判定基準。",
+              "requests": [
+                {
+                  "q": "max:demo.brokerage.post_execution.overdue{env:$env.value,stage:trade_report}.fill(null)",
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "value": 0,
+                      "palette": "white_on_red"
+                    },
+                    {
+                      "comparator": "=",
+                      "value": 0,
+                      "palette": "white_on_green"
+                    }
+                  ]
+                }
+              ],
+              "autoscale": false,
+              "precision": 0,
+              "time": {
+                "live_span": "1m"
+              },
+              "custom_unit": "件"
+            },
+            "layout": {
+              "x": 4,
+              "y": 0,
+              "width": 4,
+              "height": 2
+            }
+          },
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "取引報告書 · 最古の反映待ち",
+              "description": "現在残っている反映待ちの経過時間。完了済みの処理時間とは別の指標。",
+              "requests": [
+                {
+                  "q": "max:demo.brokerage.post_execution.oldest_pending_age{env:$env.value,stage:trade_report}.fill(null)",
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "value": 5,
+                      "palette": "white_on_red"
+                    },
+                    {
+                      "comparator": "<=",
+                      "value": 5,
+                      "palette": "white_on_green"
+                    }
+                  ]
+                }
+              ],
+              "autoscale": false,
+              "precision": 0,
+              "time": {
+                "live_span": "1m"
+              },
+              "custom_unit": "秒"
+            },
+            "layout": {
+              "x": 4,
+              "y": 2,
+              "width": 4,
+              "height": 2
+            }
+          },
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "約定通知 · 5秒超の反映待ち",
+              "description": "約定後5秒を超え、完了通知が注文照会に未到達の約定件数。デモ用の判定基準。",
+              "requests": [
+                {
+                  "q": "max:demo.brokerage.post_execution.overdue{env:$env.value,stage:notification}.fill(null)",
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "value": 0,
+                      "palette": "white_on_red"
+                    },
+                    {
+                      "comparator": "=",
+                      "value": 0,
+                      "palette": "white_on_green"
+                    }
+                  ]
+                }
+              ],
+              "autoscale": false,
+              "precision": 0,
+              "time": {
+                "live_span": "1m"
+              },
+              "custom_unit": "件"
+            },
+            "layout": {
+              "x": 8,
+              "y": 0,
+              "width": 4,
+              "height": 2
+            }
+          },
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "約定通知 · 最古の反映待ち",
+              "description": "現在残っている反映待ちの経過時間。完了済みの処理時間とは別の指標。",
+              "requests": [
+                {
+                  "q": "max:demo.brokerage.post_execution.oldest_pending_age{env:$env.value,stage:notification}.fill(null)",
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "value": 5,
+                      "palette": "white_on_red"
+                    },
+                    {
+                      "comparator": "<=",
+                      "value": 5,
+                      "palette": "white_on_green"
+                    }
+                  ]
+                }
+              ],
+              "autoscale": false,
+              "precision": 0,
+              "time": {
+                "live_span": "1m"
+              },
+              "custom_unit": "秒"
+            },
+            "layout": {
+              "x": 8,
+              "y": 2,
+              "width": 4,
+              "height": 2
+            }
+          },
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "業務集計の更新間隔",
+              "description": "注文照会がDBの業務状態を最後に正常集計してからの秒数。直近1分に受信した値。",
+              "requests": [
+                {
+                  "q": "max:demo.brokerage.projection.snapshot_age{env:$env.value}.fill(null)",
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "value": 30,
+                      "palette": "white_on_red"
+                    },
+                    {
+                      "comparator": "<=",
+                      "value": 15,
+                      "palette": "white_on_green"
+                    }
+                  ]
+                }
+              ],
+              "autoscale": false,
+              "precision": 0,
+              "time": {
+                "live_span": "1m"
+              },
+              "custom_unit": "秒"
+            },
+            "layout": {
+              "x": 0,
+              "y": 4,
+              "width": 3,
+              "height": 2
+            }
+          },
+          {
+            "definition": {
+              "type": "note",
+              "content": "**判定**　5秒超の反映待ちが増える、または最古時間が伸びる場合は、下の配信先比較へ進みます。\n**鮮度**　更新間隔が30秒超・データなしの場合は、集計元の稼働と収集を確認してください。0件だけで稼働正常とは判定しません。表示は直近1分の受信値です。",
+              "background_color": "white",
+              "font_size": "14",
+              "text_align": "left",
+              "show_tick": false
+            },
+            "layout": {
+              "x": 3,
+              "y": 4,
+              "width": 9,
+              "height": 2
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 2,
+        "width": 12,
+        "height": 8
+      }
+    },
+    {
+      "definition": {
+        "type": "group",
+        "title": "2 · 流入増加か、特定の配信先の処理遅れか",
+        "layout_type": "ordered",
+        "show_title": true,
+        "background_color": "transparent",
+        "widgets": [
+          {
+            "definition": {
+              "type": "note",
+              "content": "**注文受付 → 取引所 → 約定配信 → 買付余力更新／保有残高更新／取引報告書発行／約定通知**\n寄付き前の未約定は板寄せ待ちです。下の consumer lag は、約定配信後の処理進捗を示します。業務への反映待ちは上段と照合します。",
+              "background_color": "white",
+              "font_size": "14",
+              "text_align": "left",
+              "show_tick": false
+            },
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "width": 12,
+              "height": 2
+            }
+          },
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "注文受付・約定の流量",
+              "description": "注文件数と約定件数は一対一ではありません。一部約定では1注文から複数の約定が発生します。",
+              "show_legend": true,
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "q0",
+                      "query": "sum:demo.brokerage.orders.accepted{env:$env.value}.as_rate()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q1",
+                      "query": "sum:demo.brokerage.executions.count{env:$env.value}.as_rate()"
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "q0",
+                      "alias": "注文受付 / 秒"
+                    },
+                    {
+                      "formula": "q1",
+                      "alias": "約定配信 / 秒"
+                    }
+                  ],
+                  "display_type": "line"
+                }
+              ]
+            },
+            "layout": {
+              "x": 0,
+              "y": 2,
+              "width": 6,
+              "height": 4
+            }
+          },
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "約定配信先ごとの処理待ち",
+              "description": "各配信先の全partitionのlag合計。業務名で比較します。lagは処理進捗であり業務完了の保証ではありません。保有残高はこの処理進捗とAPMで確認します。",
+              "show_legend": true,
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "q0",
+                      "query": "sum:data_streams.kafka.lag_messages{env:$env.value,topic:brokerage.executions.v1,consumer_group:buying-power-service-v1}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q1",
+                      "query": "sum:data_streams.kafka.lag_messages{env:$env.value,topic:brokerage.executions.v1,consumer_group:holdings-service-v1}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q2",
+                      "query": "sum:data_streams.kafka.lag_messages{env:$env.value,topic:brokerage.executions.v1,consumer_group:trade-report-service-v1}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q3",
+                      "query": "sum:data_streams.kafka.lag_messages{env:$env.value,topic:brokerage.executions.v1,consumer_group:notification-service-v1}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q4",
+                      "query": "sum:data_streams.kafka.lag_messages{env:$env.value,topic:brokerage.executions.v1,consumer_group:order-state-service-v1}"
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "q0",
+                      "alias": "買付余力"
+                    },
+                    {
+                      "formula": "q1",
+                      "alias": "保有残高"
+                    },
+                    {
+                      "formula": "q2",
+                      "alias": "取引報告書"
+                    },
+                    {
+                      "formula": "q3",
+                      "alias": "約定通知"
+                    },
+                    {
+                      "formula": "q4",
+                      "alias": "注文照会"
+                    }
+                  ],
+                  "display_type": "line"
+                }
+              ]
+            },
+            "layout": {
+              "x": 6,
+              "y": 2,
+              "width": 6,
+              "height": 4
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 10,
+        "width": 12,
+        "height": 8
+      }
+    },
+    {
+      "definition": {
+        "type": "group",
+        "title": "3 · 買付余力の遅延は、どの区間で蓄積しているか",
+        "layout_type": "ordered",
+        "show_title": true,
+        "background_color": "transparent",
+        "widgets": [
+          {
+            "definition": {
+              "type": "note",
+              "content": "**買付余力の反映待ちが増えた場合**　取引所 → 約定トピック → 買付余力サービス → 更新トピック → 注文照会、の経路を調べます。\n経路全体の遅延と各区間を比較し、遅れが増えた区間から [DSM](${ui_base}/data-streams)・APM・ログへ進みます。",
+              "background_color": "white",
+              "font_size": "14",
+              "text_align": "left",
+              "show_tick": false
+            },
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "width": 12,
+              "height": 2
+            }
+          },
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "約定配信から注文照会への到達時間 · p95",
+              "description": "2つのトピックを通過した時間。終点は注文照会の受信チェックポイントです。業務完了の確認は上段の反映待ちを参照。",
+              "show_legend": true,
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "q0",
+                      "query": "p95:data_streams.latency{env:$env.value,pathway_type:full,start:exchange-gateway-simulator,end:order-state-service,visited_queues:brokerage.buying-power.updated.v1}"
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "q0",
+                      "alias": "買付余力更新を経由する経路 / 秒"
+                    }
+                  ],
+                  "display_type": "line"
+                }
+              ],
+              "custom_links": [
+                {
+                  "label": "買付余力のトレースを調査",
+                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Abuying-power-service&start={{timestamp_start}}&end={{timestamp_end}}",
+                  "is_hidden": false
+                },
+                {
+                  "label": "買付余力のログを調査",
+                  "link": "${ui_base}/logs?query=env%3A{{$env.value}}%20service%3Abuying-power-service&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}",
+                  "is_hidden": false
+                }
+              ]
+            },
+            "layout": {
+              "x": 0,
+              "y": 2,
+              "width": 6,
+              "height": 4
+            }
+          },
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "どの区間に時間がかかっているか · p95",
+              "description": "区間別のp95は加算できません。経路全体と同じ時間帯で、どの区間の遅延が増えたかを比較します。",
+              "show_legend": true,
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "q0",
+                      "query": "p95:data_streams.latency{env:$env.value,pathway_type:edge,start:exchange-gateway-simulator,end:buying-power-service,topic:brokerage.executions.v1,direction:in}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q1",
+                      "query": "p95:data_streams.latency{env:$env.value,pathway_type:internal,service:buying-power-service,topic:brokerage.buying-power.updated.v1,direction:out}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q2",
+                      "query": "p95:data_streams.latency{env:$env.value,pathway_type:edge,start:buying-power-service,end:order-state-service,topic:brokerage.buying-power.updated.v1,direction:in}"
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "q0",
+                      "alias": "約定配信：送信から受信 / 秒"
+                    },
+                    {
+                      "formula": "q1",
+                      "alias": "買付余力：受信から更新送信 / 秒"
+                    },
+                    {
+                      "formula": "q2",
+                      "alias": "更新配信：送信から受信 / 秒"
+                    }
+                  ],
+                  "display_type": "line"
+                }
+              ],
+              "custom_links": [
+                {
+                  "label": "買付余力のトレースを調査",
+                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Abuying-power-service&start={{timestamp_start}}&end={{timestamp_end}}",
+                  "is_hidden": false
+                },
+                {
+                  "label": "買付余力のログを調査",
+                  "link": "${ui_base}/logs?query=env%3A{{$env.value}}%20service%3Abuying-power-service&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}",
+                  "is_hidden": false
+                }
+              ]
+            },
+            "layout": {
+              "x": 6,
+              "y": 2,
+              "width": 6,
+              "height": 4
+            }
+          },
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "買付余力サービスの個別処理時間 · APM p95",
+              "description": "処理時間が一定でも待機が増えると経路全体は遅れます。グラフのリンクからトレース・ログを調査できます。",
+              "show_legend": true,
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "q0",
+                      "query": "p95:trace.spring.consume{env:$env.value,service:buying-power-service}"
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "q0",
+                      "alias": "受信後の個別処理 / 秒"
+                    }
+                  ],
+                  "display_type": "line"
+                }
+              ],
+              "custom_links": [
+                {
+                  "label": "買付余力のトレースを調査",
+                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Abuying-power-service&start={{timestamp_start}}&end={{timestamp_end}}",
+                  "is_hidden": false
+                },
+                {
+                  "label": "買付余力のログを調査",
+                  "link": "${ui_base}/logs?query=env%3A{{$env.value}}%20service%3Abuying-power-service&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}",
+                  "is_hidden": false
+                }
+              ]
+            },
+            "layout": {
+              "x": 0,
+              "y": 6,
+              "width": 6,
+              "height": 4
+            }
+          },
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "更新トピックから注文照会への処理待ち",
+              "description": "末端のlagが0でも、上流で遅れた情報が届くことがあります。左上の経路全体の時間と照合します。",
+              "show_legend": true,
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "q0",
+                      "query": "sum:data_streams.kafka.lag_messages{env:$env.value,topic:brokerage.buying-power.updated.v1,consumer_group:order-state-service-v1}"
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "q0",
+                      "alias": "更新配信のlag / メッセージ"
+                    }
+                  ],
+                  "display_type": "line"
+                }
+              ]
+            },
+            "layout": {
+              "x": 6,
+              "y": 6,
+              "width": 6,
+              "height": 4
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 18,
+        "width": 12,
+        "height": 12
+      }
+    },
+    {
+      "definition": {
+        "type": "group",
+        "title": "4 · 滞留は解消に向かっているか",
+        "layout_type": "ordered",
+        "show_title": true,
+        "background_color": "transparent",
+        "widgets": [
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "反映待ち件数の推移",
+              "description": "現時点で完了通知が注文照会に未到達の約定件数。過去の発生件数の累計ではありません。",
+              "show_legend": true,
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "q0",
+                      "query": "max:demo.brokerage.post_execution.pending{env:$env.value,stage:buying_power}.fill(null)"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q1",
+                      "query": "max:demo.brokerage.post_execution.pending{env:$env.value,stage:trade_report}.fill(null)"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q2",
+                      "query": "max:demo.brokerage.post_execution.pending{env:$env.value,stage:notification}.fill(null)"
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "q0",
+                      "alias": "買付余力"
+                    },
+                    {
+                      "formula": "q1",
+                      "alias": "取引報告書"
+                    },
+                    {
+                      "formula": "q2",
+                      "alias": "約定通知"
+                    }
+                  ],
+                  "display_type": "line"
+                }
+              ]
+            },
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "width": 6,
+              "height": 4
+            }
+          },
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "最古の反映待ち時間の推移",
+              "description": "復旧後は残件数と経過時間の両方が減少することを確認します。",
+              "show_legend": true,
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "q0",
+                      "query": "max:demo.brokerage.post_execution.oldest_pending_age{env:$env.value,stage:buying_power}.fill(null)"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q1",
+                      "query": "max:demo.brokerage.post_execution.oldest_pending_age{env:$env.value,stage:trade_report}.fill(null)"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q2",
+                      "query": "max:demo.brokerage.post_execution.oldest_pending_age{env:$env.value,stage:notification}.fill(null)"
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "q0",
+                      "alias": "買付余力 / 秒"
+                    },
+                    {
+                      "formula": "q1",
+                      "alias": "取引報告書 / 秒"
+                    },
+                    {
+                      "formula": "q2",
+                      "alias": "約定通知 / 秒"
+                    }
+                  ],
+                  "display_type": "line"
+                }
+              ]
+            },
+            "layout": {
+              "x": 6,
+              "y": 0,
+              "width": 6,
+              "height": 4
+            }
+          },
+          {
+            "definition": {
+              "type": "note",
+              "content": "**復旧確認**　反映待ちと5秒超の件数が解消し、新しく到達した情報の経路遅延が低下することを確認します。過去のp95は選択期間内に残るため、復旧前後をグラフ上で比較してください。通知は配信事業者の受付確認であり、端末での閲覧確認ではありません。",
+              "background_color": "white",
+              "font_size": "14",
+              "text_align": "left",
+              "show_tick": false
+            },
+            "layout": {
+              "x": 0,
+              "y": 4,
+              "width": 12,
+              "height": 2
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 30,
+        "width": 12,
+        "height": 8
+      }
+    },
+    {
+      "definition": {
+        "type": "group",
+        "title": "5 · 対象の注文・約定を調べる",
+        "layout_type": "ordered",
+        "show_title": true,
+        "background_color": "transparent",
+        "widgets": [
+          {
+            "definition": {
+              "type": "note",
+              "content": "遅延が発生した時間帯の注文・約定を調べます。注文ID・口座IDのフィルターはこの履歴に適用されます。**解消済みも含む履歴で、現在の未反映一覧ではありません。** 現在の反映待ち件数は上段で確認してください。",
+              "background_color": "white",
+              "font_size": "14",
+              "text_align": "left",
+              "show_tick": false
+            },
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "width": 12,
+              "height": 2
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "group_by",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@account_id:latest",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@symbol:latest",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@event_type:latest",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "timeline",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "duration",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "max_severity",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "count:count",
+                      "width": "auto"
+                    }
+                  ],
+                  "query": {
+                    "compute": [
+                      {
+                        "aggregation": "latest",
+                        "facet": "@account_id"
+                      },
+                      {
+                        "aggregation": "latest",
+                        "facet": "@symbol"
+                      },
+                      {
+                        "aggregation": "latest",
+                        "facet": "@event_type"
+                      },
+                      {
+                        "aggregation": "count",
+                        "facet": "count"
+                      }
+                    ],
+                    "data_source": "logs_transaction_stream",
+                    "group_by": [
+                      {
+                        "facet": "@order_id"
+                      }
+                    ],
+                    "query_string": "env:$env.value @order_id:$order_id.value @account_id:$account_id.value service:(${lifecycle_services})"
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "注文・約定の処理履歴 · 注文を選んでログを調査",
+              "title_align": "left",
+              "title_size": "16",
+              "type": "list_stream"
+            },
+            "layout": {
+              "x": 0,
+              "y": 2,
+              "width": 12,
+              "height": 4
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 38,
+        "width": 12,
+        "height": 8
+      }
+    }
+  ]
+}

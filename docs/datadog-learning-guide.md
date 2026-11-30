@@ -118,29 +118,25 @@ dashboard's `order_id` and `account_id` template variables do the same.
 Order-to-first-execution time is measured from the event timestamps and
 published as `demo.brokerage.order_to_first_execution.duration`.
 
-## Default and full topology views
+## Multi-hop pathway and topology
 
-All services except `order-state-service` emit DSM data by default.
+All services emit DSM data by default, including `order-state-service` and
+`exception-management-service`. Follow this pathway to distinguish queue-specific
+lag from latency accumulated across services and queues:
 
-- `exception-management-service` stays enabled so the DLT consumer and redrive
-  producer complete the notification retry/DLT/redrive learning path.
-- `order-state-service` stays disabled because it consumes all nine topics and
-  makes the primary map substantially busier.
-- As a consequence, `brokerage.buying-power.updated.v1`,
-  `brokerage.trade-reports.issued.v1`, and
-  `brokerage.notifications.delivered.v1` have a producer edge but no consumer
-  edge in the default DSM map. Their only consumer is `order-state-service`;
-  this is expected, not an instrumentation failure.
-
-To compare the complete projection topology, redeploy with:
-
-```bash
-export BROKERAGE_DEMO_DSM_FULL_TOPOLOGY=true
-BROKERAGE_DEMO_IMAGE_SOURCE=self-built scripts/kind-deploy   # or: scripts/deploy eks
+```text
+exchange-gateway-simulator → brokerage.executions.v1 → buying-power-service
+  → brokerage.buying-power.updated.v1 → order-state-service
 ```
 
-Unset the variable or set it to `false` and redeploy to restore the
-primary-flow view.
+The dashboard's pathway investigation section in the main dashboard filters the buying-power update route, excluding
+execution events sent directly to the projection. DSM ends at the consumer
+checkpoint; it does not assert that the projection transaction has committed.
+Use business metrics and order receipts to verify business completion.
+
+Set `BROKERAGE_DEMO_DSM_FULL_TOPOLOGY=false` before deployment to omit the
+projection from the map. That removes the final consumer checkpoint required
+for this multi-hop demonstration. Notification retry/DLT/redrive remains enabled.
 
 ## Retry headers: preserving business metadata without reusing trace context
 

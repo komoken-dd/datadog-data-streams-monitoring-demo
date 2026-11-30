@@ -37,6 +37,7 @@ run "workflows_disabled" {
     error_message = "DogStatsD gauge metadata must preserve the observed 10-second flush interval."
   }
 
+
 }
 
 run "workflows_enabled" {
@@ -77,6 +78,7 @@ run "workflows_enabled" {
     condition     = datadog_apm_retention_filter.brokerage_demo_orders.filter.query == "env:demo AND @order_id:* AND service:(${local.lifecycle_services})"
     error_message = "The APM retention filter must use the selected environment and only Brokerage lifecycle services."
   }
+
 }
 
 run "workflows_enabled_requires_connections" {
@@ -96,4 +98,60 @@ run "workflows_enabled_requires_connections" {
     var.push_gateway_connection_id,
     var.exception_connection_id,
   ]
+}
+
+run "operations_dashboard_contract" {
+  command = plan
+  variables {
+    datadog_site        = "datadoghq.com"
+    datadog_ui_base_url = "https://app.datadoghq.com"
+    environment         = "local"
+    enable_workflows    = false
+  }
+  assert {
+    condition = (
+      !can(local.customer_dashboard.tabs) &&
+      length(local.customer_dashboard.widgets) == 6 &&
+      local.customer_dashboard.template_variables[0].defaults == ["local"] &&
+      !strcontains(jsonencode(local.customer_dashboard), "run_workflow")
+    )
+    error_message = "The customer dashboard must provide a single operational reading order, with environment-scoped metrics and no demo controls."
+  }
+  assert {
+    condition = alltrue([
+      for term in ["pathway_type:full", "start:exchange-gateway-simulator", "end:order-state-service", "visited_queues:brokerage.buying-power.updated.v1", "post_execution.overdue", "projection.snapshot_age"] :
+      strcontains(jsonencode(local.customer_dashboard), term)
+    ])
+    error_message = "Impact, freshness, and the complete buying-power pathway must be available together in the main operational dashboard."
+  }
+  assert {
+    condition = alltrue([
+      for widget in slice(local.customer_dashboard.widgets[1].definition.widgets, 0, 7) :
+      widget.definition.time.live_span == "1m" && strcontains(widget.definition.requests[0].q, ".fill(null)")
+    ])
+    error_message = "Current business-state cards must use recent, uninterpolated data rather than historical samples or synthetic zeros."
+  }
+}
+
+run "operator_dashboard_workflow_bindings" {
+  command = apply
+  variables {
+    datadog_site               = "datadoghq.com"
+    datadog_ui_base_url        = "https://app.datadoghq.com"
+    environment                = "demo"
+    enable_workflows           = true
+    simulator_connection_id    = "11111111-1111-4111-8111-111111111111"
+    exchange_connection_id     = "22222222-2222-4222-8222-222222222222"
+    buying_power_connection_id = "33333333-3333-4333-8333-333333333333"
+    push_gateway_connection_id = "44444444-4444-4444-8444-444444444444"
+    exception_connection_id    = "55555555-5555-4555-8555-555555555555"
+  }
+  assert {
+    condition = (
+      jsondecode(datadog_dashboard_json.demo_operations.dashboard).widgets[1].definition.widgets[1].definition.workflow_id == datadog_workflow_automation.reset_baseline[0].id &&
+      length(jsondecode(datadog_dashboard_json.demo_operations.dashboard).widgets[1].definition.widgets) == 8 &&
+      strcontains(jsondecode(datadog_dashboard_json.demo_operations.dashboard).widgets[0].definition.content, datadog_dashboard_json.brokerage_demo.id)
+    )
+    error_message = "The separate operator dashboard must retain all seven working controls and link to the customer dashboard."
+  }
 }
