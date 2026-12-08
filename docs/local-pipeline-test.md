@@ -5,6 +5,12 @@ against disposable local PostgreSQL and Kafka resources. It checks application
 startup, Kafka listener readiness, HTTP authentication and JSON, order-key
 idempotency, BUY/SELL execution, buying-power/holdings/trade-report/notification
 reflection, push outage retries, persisted dead letters and bounded redrive.
+It also runs the representative CLI's journey logic against the actual services:
+confirmed sale, delayed proceeds, definitive insufficient-buying-power rejection,
+recovery and an explicitly new successful purchase. It verifies downstream marks,
+cash/share changes, released reservations and repeated-command safety. The isolated
+test uses a 15-second reflection delay to make the rejection window observable on
+slow hosts; the deployed demo retains its 2.5-second delay.
 
 It writes orders and changes provider/simulator controls in the test resources.
 Use a newly prepared test database and a dedicated test broker. The script never

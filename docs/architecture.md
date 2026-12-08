@@ -22,6 +22,8 @@ notifications are generated and fictional:
   accounts with cash and holdings. The last 50 (`A00451` to `A00500`) are
   cash-poor switch traders: they start with no cash, so they can buy only
   after the proceeds of a sale have been reflected in their buying power.
+  `A00500` is reserved for the representative CLI journey and excluded from
+  random switch-trade generation; it uses the same ledger and existing APIs.
 
 There is no real market data, customer, exchange connection, or payment rail.
 

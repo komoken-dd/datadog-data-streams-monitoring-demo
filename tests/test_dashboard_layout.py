@@ -39,6 +39,35 @@ class DashboardLayoutTest(unittest.TestCase):
                     check(widget["definition"]["widgets"], a["height"] - 2)
         check(self.dashboard["widgets"])
 
+    def test_current_backlog_and_historical_rejections_use_distinct_time_semantics(self):
+        impact = self.dashboard["widgets"][1]["definition"]["widgets"]
+        current_cards = [impact[0], impact[1], impact[3]]
+        for widget in current_cards:
+            definition = widget["definition"]
+            self.assertEqual(definition["time"]["live_span"], "1m")
+            self.assertEqual(definition["requests"][0]["aggregator"], "last")
+            self.assertIn(".fill(null)", definition["requests"][0]["q"])
+
+        rejected = impact[2]["definition"]
+        self.assertIn("自動乗り換え", rejected["title"])
+        self.assertIn("選択期間", rejected["description"])
+        self.assertIn("代表口座CLI", rejected["description"])
+        self.assertNotIn("time", rejected)
+        self.assertEqual(rejected["requests"][0]["aggregator"], "sum")
+        self.assertIn("simulator.switch_trades", rejected["requests"][0]["q"])
+        self.assertIn("result:rejected_buying_power", rejected["requests"][0]["q"])
+        self.assertTrue(rejected["requests"][0]["q"].endswith(".as_count()"))
+
+    def test_other_business_outcomes_remain_in_recipient_comparison(self):
+        impact = json.dumps(self.dashboard["widgets"][1], ensure_ascii=False)
+        comparison = json.dumps(self.dashboard["widgets"][2], ensure_ascii=False)
+        self.assertNotIn("stage:trade_report", impact)
+        self.assertNotIn("stage:notification", impact)
+        for stage in ("trade_report", "notification"):
+            self.assertIn("stage:" + stage, comparison)
+        self.assertIn("Kafkaからの取り込み鮮度は示しません", impact)
+        self.assertIn("注文照会consumer lag", impact)
+
     def test_no_unique_order_ids_in_metric_dimensions_or_missing_data_as_zero(self):
         raw = json.dumps(self.dashboard)
         self.assertNotIn("default_zero", raw)

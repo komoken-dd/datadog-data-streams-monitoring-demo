@@ -35,7 +35,9 @@ public final class OrderFlowGenerator {
     private final Random random;
     private final double switchTradeRatio;
     private final List<DemoAccount> regular = DemoAccounts.regular();
-    private final List<DemoAccount> switchTraders = DemoAccounts.switchTraders();
+    // A00500 is reserved for the explicitly operated representative-customer story.
+    private final List<DemoAccount> switchTraders = DemoAccounts.switchTraders().stream()
+            .filter(account -> !account.accountId().equals("A00500")).toList();
 
     public OrderFlowGenerator(long seed, double switchTradeRatio) {
         this.random = new Random(seed);
