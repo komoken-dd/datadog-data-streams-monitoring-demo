@@ -3,7 +3,7 @@ resource "datadog_monitor" "unresolved_notification_dead_letters" {
   type    = "query alert"
   query   = "avg(last_5m):avg:demo.brokerage.notifications.dead_letter.unresolved{env:${var.environment}} > 0"
   message = <<-EOT
-    約定通知・失効通知が 5 秒・30 秒の再試行トピックを使い切り、`brokerage.notifications.dlt.v1` に滞留しています。取引自体は記帳済みですが、該当のお客様には注文の約定または失効が通知されていません。
+    約定通知・失効通知が 5 秒・30 秒の再試行トピックを使い切り、`brokerage.notifications.dlt.v1` に滞留しています。通知事業者の受付成功が確認できていない通知があります。約定の成立、買付余力・残高への反映、注文照会の状態はそれぞれ別に確認してください。
 
     確認事項:
     - 「デモ操作」タブの補助シナリオ で、影響を受けた注文と失敗カテゴリを確認する。このリストは解決済みを含む履歴で、現在の未解決一覧ではありません。
@@ -28,10 +28,11 @@ resource "datadog_monitor" "buying_power_reflection_lag" {
   type    = "query alert"
   query   = "max(last_5m):max:data_streams.kafka.lag_messages{env:${var.environment},topic:brokerage.executions.v1,consumer_group:buying-power-service-v1} > 100"
   message = <<-EOT
-    `buying-power-service` が `brokerage.executions.v1` の処理に遅れています。取引所では約定済みですが、売却代金や拘束解除がまだ買付余力に反映されていません。売却直後にその代金で買付しようとするお客様は INSUFFICIENT_BUYING_POWER で拒否されます（「売ったのに買えない」）。
+    `buying-power-service` が `brokerage.executions.v1` の処理に遅れています。売却代金などの反映が遅れ、その代金を必要とする次の買付が買付余力不足で拒否される可能性があります。lagだけでは買付拒否の発生や影響口座数は判断できません。
 
     確認事項:
-    - 主画面「注文・約定モニタリング」の 1（業務への反映待ち）、2（配信先比較）、3（遅延区間）の順に確認する。
+    - 主画面「注文・約定モニタリング」の 1（買付余力の反映待ちと観測した買付拒否）、2（配信先比較）、3（遅延区間）の順に確認する。
+    - 自動乗り換えの買付拒否件数と注文ログで実際の結果を確認する。この件数は選択期間内の自動シミュレーターの観測履歴であり、代表口座CLIの注文や現在の影響口座数を表さない。
     - `buying-power-service-v1` の DSM Consumer lag と Pathway レイテンシー、続いて `buying-power-service` の APM トレースで遅いスパンを確認する。
     - 寄付き集中による一時的な急増（自然に解消）か、注入された遅延（**通常運転に戻す** が必要）かを見極める。
   EOT
@@ -51,10 +52,11 @@ resource "datadog_monitor" "buying_power_reflection_delay" {
   type    = "query alert"
   query   = "percentile(last_5m):p95:demo.brokerage.buying_power.reflection_delay{env:${var.environment}} > 5000"
   message = <<-EOT
-    約定から買付余力に反映されるまでの時間の 95 パーセンタイルが 5 秒を超えました。反映が完了するまで売却代金を新たな買付に充てられないため、乗り換え取引が買付余力不足で拒否されます（「売ったのに買えない」）。
+    観測された買付余力反映処理の遅延の 95 パーセンタイルが 5 秒を超えました。反映が遅れた売却代金を必要とする買付は、買付余力不足で拒否される可能性があります。完了済み処理のp95だけでは、現在の反映待ちや実際の買付拒否は判断できません。
 
     確認事項:
     - 主画面「注文・約定モニタリング」の 1（5秒超の反映待ちと最古時間）、3（経路・区間別遅延）、4（復旧の推移）を確認する。
+    - 自動乗り換えの買付拒否件数と注文ログで、観測できた買付への影響を確認する。通常の資金不足による拒否と区別する。
     - `buying-power-service-v1` の `brokerage.executions.v1` における DSM lag で、キュー待ち時間と処理時間を切り分ける。
     - `buying-power-service` の APM レイテンシーと PostgreSQL スパンを確認する。
   EOT
@@ -76,7 +78,7 @@ resource "datadog_monitor" "projection_freshness" {
   message = <<-EOT
     業務集計が30秒以上更新されていないか、直近のデータを確認できません。
     反映待ち0件を正常の根拠にせず、order-state-service の稼働、DB集計のエラー、Datadogへの収集を確認してください。
-    主画面「注文・約定モニタリング」の業務集計の更新間隔と、対象サービスのログを調査してください。
+    主画面「注文・約定モニタリング」の業務集計の更新間隔と、対象サービスのログを調査してください。この指標はDB集計の鮮度です。集計が新しくても、取り込みが遅れた約定は反映待ち件数に入らないため、注文照会のconsumer lagも確認してください。
   EOT
   monitor_thresholds {
     critical = 30

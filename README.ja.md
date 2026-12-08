@@ -181,6 +181,9 @@ scripts/demo-control <kind|eks> <baseline|stop|opening-rush|sell-off|buying-powe
 
 実行内容、DSM と Dashboard での観察場所、期待されるおおよその値は
 [demo-presentation-steps.md](docs/demo-presentation-steps.md) を参照してください。
+同じ約8分の実演で、`scripts/switch-trade-demo` を使って代表口座 `A00500` の
+売却約定、余力未反映による買付拒否、復旧後の新しい買付まで追えます。
+既存の残高と認証付き API を使い、サービスやシナリオは追加しません。
 
 ## ドキュメント
 

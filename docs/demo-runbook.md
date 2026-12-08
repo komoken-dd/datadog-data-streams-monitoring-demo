@@ -614,6 +614,15 @@ from a local run.
 
 Run `stop` after the demonstration to stop new order intake.
 
+For the main buying-power story, `scripts/switch-trade-demo <kind|eks>
+<start|status|buy> [state-file]` follows the reserved representative account through
+the existing APIs. Use an absolute state path outside this repository and preserve
+it across commands, including after a timeout. `start` attempts the sale and first
+buy, `status` only reads, and `buy` explicitly creates the recovery purchase after a
+definitive first rejection and observed sale reflection. It does not change fault
+controls or reset balances. See the [presentation sequence](demo-presentation-steps.md#representative-account-commands)
+for timing and the existing approximately eight-minute presentation budget.
+
 ## Resetting a demo epoch
 
 An epoch is one consistent set of Kafka topics/consumer offsets, database

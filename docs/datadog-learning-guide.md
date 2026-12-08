@@ -233,8 +233,13 @@ to the metric name across the whole Datadog organization.
 
 Baseline submits 3 orders/s across `D101` to `D105`, mixing market and limit
 orders and both sides. About 10% of baseline orders start a switch trade: a
-cash-poor account sells, and 3 seconds after the sell is accepted the
-simulator submits a BUY funded only by those proceeds. `stop` sets the rate to
+cash-poor account sells, waits until its full fill is observed, then waits the
+configured grace period (default 3 seconds) before attempting a BUY whose
+reservation requires that sale's actual proceeds in addition to existing cash.
+The reserved representative account `A00500` is excluded from random generation.
+Its CLI uses the same application APIs to show one customer's actual sale, first
+buy and explicit recovery purchase; see the [presentation steps](demo-presentation-steps.md#representative-account-commands).
+`stop` sets the rate to
 zero while orders already accepted continue through the exchange and the
 fan-out.
 
@@ -253,7 +258,11 @@ A few rejections are normal even without a scenario:
 
 The buying-power-delay scenario is distinguished by the switch-trade BUY
 rejections (`demo.brokerage.simulator.switch_trades` with
-`result:rejected_buying_power`) rising well above this baseline.
+`result:rejected_buying_power`). The main dashboard shows their observed count
+in the selected period. It counts automated background attempts, not affected
+accounts or all rejected orders; representative CLI orders are not included.
+Use the individual order response to explain the representative customer's
+rejection. A period's historical rejection count remains after recovery.
 
 ### Reflection delay and lag
 

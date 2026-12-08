@@ -187,7 +187,11 @@ scripts/demo-control <kind|eks> <baseline|stop|opening-rush|sell-off|buying-powe
 
 See [demo-presentation-steps.md](docs/demo-presentation-steps.md) for what to
 run, where to look in DSM and on the dashboard, and the approximate values to
-expect.
+expect. The same approximately eight-minute story can follow representative
+account `A00500` with `scripts/switch-trade-demo`: confirmed sale, rejected
+purchase while proceeds await reflection, and an explicitly new purchase after
+recovery. It uses existing balances and authenticated APIs, with no additional
+service or scenario.
 
 ## Documentation
 

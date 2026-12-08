@@ -1,6 +1,6 @@
 {
   "title": "注文・約定モニタリング",
-  "description": "証券システムの運用担当・当番SRE向け。寄付き・流入増加時に、約定後の業務反映待ちを把握し、配信先比較から遅延区間、APM・ログの調査へ進む。",
+  "description": "証券システムの運用担当・当番SRE向け。寄付き・流入増加時に、買付余力の反映待ちと観測した買付拒否を確認し、配信先比較から遅延区間、APM・ログの調査へ進む。",
   "layout_type": "ordered",
   "reflow_type": "fixed",
   "template_variables": [
@@ -33,7 +33,7 @@
     {
       "definition": {
         "type": "note",
-        "content": "**対象：システム運用担当・当番 SRE**　寄付き・流入増加時に、約定後の反映待ちを把握し、遅延する配信先と調査対象を特定します。上から順に確認してください。",
+        "content": "**対象：システム運用担当・当番 SRE**　売却は約定したのに次の銘柄を買えない状況を、買付余力の反映待ちと実際に観測した買付拒否から調べます。上から順に確認してください。",
         "background_color": "blue",
         "font_size": "14",
         "text_align": "left",
@@ -49,7 +49,7 @@
     {
       "definition": {
         "type": "group",
-        "title": "1 · 現在、約定後の反映は遅れていないか",
+        "title": "1 · 買付余力の反映待ちと、観測した買付拒否",
         "layout_type": "ordered",
         "show_title": true,
         "background_color": "transparent",
@@ -134,55 +134,6 @@
               ]
             },
             "layout": {
-              "x": 0,
-              "y": 2,
-              "width": 4,
-              "height": 2
-            }
-          },
-          {
-            "definition": {
-              "type": "query_value",
-              "title": "取引報告書 · 5秒超の反映待ち",
-              "description": "約定後5秒を超え、完了通知が注文照会に未到達の約定件数。デモ用の判定基準。",
-              "requests": [
-                {
-                  "q": "max:demo.brokerage.post_execution.overdue{env:$env.value,stage:trade_report}.fill(null)",
-                  "aggregator": "last",
-                  "conditional_formats": [
-                    {
-                      "comparator": ">",
-                      "value": 0,
-                      "palette": "white_on_red"
-                    },
-                    {
-                      "comparator": "=",
-                      "value": 0,
-                      "palette": "white_on_green"
-                    }
-                  ]
-                }
-              ],
-              "autoscale": false,
-              "precision": 0,
-              "time": {
-                "live_span": "1m"
-              },
-              "custom_unit": "件",
-              "custom_links": [
-                {
-                  "label": "取引報告書のトレース",
-                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Atrade-report-service&start={{timestamp_start}}&end={{timestamp_end}}",
-                  "is_hidden": false
-                },
-                {
-                  "label": "取引報告書のログ",
-                  "link": "${ui_base}/logs?query=env%3A{{$env.value}}%20service%3Atrade-report-service&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}",
-                  "is_hidden": false
-                }
-              ]
-            },
-            "layout": {
               "x": 4,
               "y": 0,
               "width": 4,
@@ -192,78 +143,21 @@
           {
             "definition": {
               "type": "query_value",
-              "title": "取引報告書 · 最古の反映待ち",
-              "description": "現在残っている反映待ちの経過時間。完了済みの処理時間とは別の指標。",
+              "title": "自動乗り換え · 売却後の買付拒否",
+              "description": "選択期間内に自動シミュレーターが売却の全約定を確認した後、買付余力不足で買付を拒否された試行の観測件数。影響口座数ではありません。代表口座CLIの注文は含みません。復旧後も期間内の履歴は残ります。",
               "requests": [
                 {
-                  "q": "max:demo.brokerage.post_execution.oldest_pending_age{env:$env.value,stage:trade_report}.fill(null)",
-                  "aggregator": "last"
+                  "q": "sum:demo.brokerage.simulator.switch_trades{env:$env.value,result:rejected_buying_power}.as_count()",
+                  "aggregator": "sum"
                 }
               ],
               "autoscale": false,
               "precision": 0,
-              "time": {
-                "live_span": "1m"
-              },
-              "custom_unit": "秒",
-              "custom_links": [
-                {
-                  "label": "取引報告書のトレース",
-                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Atrade-report-service&start={{timestamp_start}}&end={{timestamp_end}}",
-                  "is_hidden": false
-                },
-                {
-                  "label": "取引報告書のログ",
-                  "link": "${ui_base}/logs?query=env%3A{{$env.value}}%20service%3Atrade-report-service&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}",
-                  "is_hidden": false
-                }
-              ]
-            },
-            "layout": {
-              "x": 4,
-              "y": 2,
-              "width": 4,
-              "height": 2
-            }
-          },
-          {
-            "definition": {
-              "type": "query_value",
-              "title": "約定通知 · 5秒超の反映待ち",
-              "description": "約定後5秒を超え、完了通知が注文照会に未到達の約定件数。デモ用の判定基準。",
-              "requests": [
-                {
-                  "q": "max:demo.brokerage.post_execution.overdue{env:$env.value,stage:notification}.fill(null)",
-                  "aggregator": "last",
-                  "conditional_formats": [
-                    {
-                      "comparator": ">",
-                      "value": 0,
-                      "palette": "white_on_red"
-                    },
-                    {
-                      "comparator": "=",
-                      "value": 0,
-                      "palette": "white_on_green"
-                    }
-                  ]
-                }
-              ],
-              "autoscale": false,
-              "precision": 0,
-              "time": {
-                "live_span": "1m"
-              },
               "custom_unit": "件",
               "custom_links": [
                 {
-                  "label": "約定通知のトレース",
-                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Anotification-service&start={{timestamp_start}}&end={{timestamp_end}}",
-                  "is_hidden": false
-                },
-                {
-                  "label": "約定通知のログ",
-                  "link": "${ui_base}/logs?query=env%3A{{$env.value}}%20service%3Anotification-service&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}",
+                  "label": "自動乗り換えのログ",
+                  "link": "${ui_base}/logs?query=env%3A{{$env.value}}%20service%3Aorder-flow-simulator%20%22Switch-trade%20buy%20rejected%22&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}",
                   "is_hidden": false
                 }
               ]
@@ -271,43 +165,6 @@
             "layout": {
               "x": 8,
               "y": 0,
-              "width": 4,
-              "height": 2
-            }
-          },
-          {
-            "definition": {
-              "type": "query_value",
-              "title": "約定通知 · 最古の反映待ち",
-              "description": "現在残っている反映待ちの経過時間。完了済みの処理時間とは別の指標。",
-              "requests": [
-                {
-                  "q": "max:demo.brokerage.post_execution.oldest_pending_age{env:$env.value,stage:notification}.fill(null)",
-                  "aggregator": "last"
-                }
-              ],
-              "autoscale": false,
-              "precision": 0,
-              "time": {
-                "live_span": "1m"
-              },
-              "custom_unit": "秒",
-              "custom_links": [
-                {
-                  "label": "約定通知のトレース",
-                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Anotification-service&start={{timestamp_start}}&end={{timestamp_end}}",
-                  "is_hidden": false
-                },
-                {
-                  "label": "約定通知のログ",
-                  "link": "${ui_base}/logs?query=env%3A{{$env.value}}%20service%3Anotification-service&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}",
-                  "is_hidden": false
-                }
-              ]
-            },
-            "layout": {
-              "x": 8,
-              "y": 2,
               "width": 4,
               "height": 2
             }
@@ -316,7 +173,7 @@
             "definition": {
               "type": "query_value",
               "title": "業務集計の更新間隔",
-              "description": "注文照会がDBの業務状態を最後に正常集計してからの秒数。直近1分に受信した値。",
+              "description": "注文照会DBの業務状態を最後に正常集計してからの秒数。直近1分の受信値。Kafkaからの取り込み鮮度は示しません。下段の注文照会consumer lagも確認します。",
               "requests": [
                 {
                   "q": "max:demo.brokerage.projection.snapshot_age{env:$env.value}.fill(null)",
@@ -356,7 +213,7 @@
             },
             "layout": {
               "x": 0,
-              "y": 4,
+              "y": 2,
               "width": 3,
               "height": 2
             }
@@ -364,7 +221,7 @@
           {
             "definition": {
               "type": "note",
-              "content": "**判定**　5秒超の件数が増える・最古時間が伸びる場合は、下の配信先比較へ。カードから対象業務の APM・ログを調査できます。\n**鮮度**　更新30秒超・データなしの場合は集計元を確認。0件だけで稼働正常とは判定しません（直近1分の受信値）。",
+              "content": "**判定**　反映待ちは現在の残件、自動乗り換えの買付拒否は選択期間内の観測履歴です。lagだけで買付拒否を断定しません。代表口座はCLIの注文結果で確認します。\n**鮮度**　更新30秒超・データなしは集計元を確認。DB集計が新しくても未取り込みの約定は件数に入りません。下段の注文照会consumer lagと合わせて判断します。",
               "background_color": "white",
               "font_size": "14",
               "text_align": "left",
@@ -372,7 +229,7 @@
             },
             "layout": {
               "x": 3,
-              "y": 4,
+              "y": 2,
               "width": 9,
               "height": 2
             }
@@ -383,7 +240,7 @@
         "x": 0,
         "y": 2,
         "width": 12,
-        "height": 8
+        "height": 6
       }
     },
     {
@@ -397,7 +254,7 @@
           {
             "definition": {
               "type": "note",
-              "content": "**注文受付 → 取引所 → 約定配信 → 買付余力更新／保有残高更新／取引報告書発行／約定通知**\n寄付き前の未約定は板寄せ待ちです。下の consumer lag は、約定配信後の処理進捗を示します。業務への反映待ちは上段と照合します。",
+              "content": "**注文受付 → 取引所 → 約定配信 → 買付余力更新／保有残高更新／取引報告書発行／約定通知**\n買付余力と他の配信先を比較します。寄付き前の未約定は板寄せ待ちです。consumer lagは約定配信後の処理進捗を示し、業務完了は各業務の反映待ちと照合します。",
               "background_color": "white",
               "font_size": "14",
               "text_align": "left",
@@ -547,14 +404,186 @@
               "width": 6,
               "height": 5
             }
+          },
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "取引報告書 · 5秒超の反映待ち",
+              "description": "約定後5秒を超え、完了通知が注文照会に未到達の約定件数。デモ用の判定基準。",
+              "requests": [
+                {
+                  "q": "max:demo.brokerage.post_execution.overdue{env:$env.value,stage:trade_report}.fill(null)",
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "value": 0,
+                      "palette": "white_on_red"
+                    },
+                    {
+                      "comparator": "=",
+                      "value": 0,
+                      "palette": "white_on_green"
+                    }
+                  ]
+                }
+              ],
+              "autoscale": false,
+              "precision": 0,
+              "time": {
+                "live_span": "1m"
+              },
+              "custom_unit": "件",
+              "custom_links": [
+                {
+                  "label": "取引報告書のトレース",
+                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Atrade-report-service&start={{timestamp_start}}&end={{timestamp_end}}",
+                  "is_hidden": false
+                },
+                {
+                  "label": "取引報告書のログ",
+                  "link": "${ui_base}/logs?query=env%3A{{$env.value}}%20service%3Atrade-report-service&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}",
+                  "is_hidden": false
+                }
+              ]
+            },
+            "layout": {
+              "x": 0,
+              "y": 7,
+              "width": 3,
+              "height": 2
+            }
+          },
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "取引報告書 · 最古の反映待ち",
+              "description": "現在残っている反映待ちの経過時間。完了済みの処理時間とは別の指標。",
+              "requests": [
+                {
+                  "q": "max:demo.brokerage.post_execution.oldest_pending_age{env:$env.value,stage:trade_report}.fill(null)",
+                  "aggregator": "last"
+                }
+              ],
+              "autoscale": false,
+              "precision": 0,
+              "time": {
+                "live_span": "1m"
+              },
+              "custom_unit": "秒",
+              "custom_links": [
+                {
+                  "label": "取引報告書のトレース",
+                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Atrade-report-service&start={{timestamp_start}}&end={{timestamp_end}}",
+                  "is_hidden": false
+                },
+                {
+                  "label": "取引報告書のログ",
+                  "link": "${ui_base}/logs?query=env%3A{{$env.value}}%20service%3Atrade-report-service&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}",
+                  "is_hidden": false
+                }
+              ]
+            },
+            "layout": {
+              "x": 3,
+              "y": 7,
+              "width": 3,
+              "height": 2
+            }
+          },
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "約定通知 · 5秒超の反映待ち",
+              "description": "約定後5秒を超え、完了通知が注文照会に未到達の約定件数。デモ用の判定基準。",
+              "requests": [
+                {
+                  "q": "max:demo.brokerage.post_execution.overdue{env:$env.value,stage:notification}.fill(null)",
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "value": 0,
+                      "palette": "white_on_red"
+                    },
+                    {
+                      "comparator": "=",
+                      "value": 0,
+                      "palette": "white_on_green"
+                    }
+                  ]
+                }
+              ],
+              "autoscale": false,
+              "precision": 0,
+              "time": {
+                "live_span": "1m"
+              },
+              "custom_unit": "件",
+              "custom_links": [
+                {
+                  "label": "約定通知のトレース",
+                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Anotification-service&start={{timestamp_start}}&end={{timestamp_end}}",
+                  "is_hidden": false
+                },
+                {
+                  "label": "約定通知のログ",
+                  "link": "${ui_base}/logs?query=env%3A{{$env.value}}%20service%3Anotification-service&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}",
+                  "is_hidden": false
+                }
+              ]
+            },
+            "layout": {
+              "x": 6,
+              "y": 7,
+              "width": 3,
+              "height": 2
+            }
+          },
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "約定通知 · 最古の反映待ち",
+              "description": "現在残っている反映待ちの経過時間。完了済みの処理時間とは別の指標。",
+              "requests": [
+                {
+                  "q": "max:demo.brokerage.post_execution.oldest_pending_age{env:$env.value,stage:notification}.fill(null)",
+                  "aggregator": "last"
+                }
+              ],
+              "autoscale": false,
+              "precision": 0,
+              "time": {
+                "live_span": "1m"
+              },
+              "custom_unit": "秒",
+              "custom_links": [
+                {
+                  "label": "約定通知のトレース",
+                  "link": "${ui_base}/apm/traces?query=env%3A{{$env.value}}%20service%3Anotification-service&start={{timestamp_start}}&end={{timestamp_end}}",
+                  "is_hidden": false
+                },
+                {
+                  "label": "約定通知のログ",
+                  "link": "${ui_base}/logs?query=env%3A{{$env.value}}%20service%3Anotification-service&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}",
+                  "is_hidden": false
+                }
+              ]
+            },
+            "layout": {
+              "x": 9,
+              "y": 7,
+              "width": 3,
+              "height": 2
+            }
           }
         ]
       },
       "layout": {
         "x": 0,
-        "y": 10,
+        "y": 8,
         "width": 12,
-        "height": 9
+        "height": 11
       }
     },
     {
@@ -889,7 +918,7 @@
           {
             "definition": {
               "type": "note",
-              "content": "**復旧確認**　反映待ちと5秒超の件数が解消し、新しく到達した情報の経路遅延が低下することを確認します。過去のp95は選択期間内に残るため、復旧前後をグラフ上で比較してください。通知は配信事業者の受付確認であり、端末での閲覧確認ではありません。",
+              "content": "**復旧確認**　反映待ちと最古時間が解消し、新しく到達した情報の遅延が通常に戻ることを確認します。代表口座の売却代金が反映された後、CLIで明示的に新しい買付を出し、受付・約定を確認します。自動乗り換えの買付拒否件数は選択期間の履歴のため、復旧しても0件には戻りません。",
               "background_color": "white",
               "font_size": "14",
               "text_align": "left",

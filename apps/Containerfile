@@ -1,5 +1,5 @@
 ARG MAVEN_IMAGE=docker.io/library/maven@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320
-ARG RUNTIME_IMAGE=registry.access.redhat.com/ubi9/ubi-minimal@sha256:08d4c70f1baf6537a0728656cf7942d561e74a35916509d205b6519861266352
+ARG RUNTIME_IMAGE=registry.access.redhat.com/ubi9/ubi-minimal@sha256:d529488be6796da23a6957df54c1ba7319372de0b1e35f941626998ccdbcfa2b
 
 # No bundled Java process runs before its pinned security replacement.
 FROM --platform=$BUILDPLATFORM ${MAVEN_IMAGE} AS java-build

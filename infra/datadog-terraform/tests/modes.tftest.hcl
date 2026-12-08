@@ -126,10 +126,19 @@ run "operations_dashboard_contract" {
   }
   assert {
     condition = alltrue([
-      for widget in slice(local.customer_dashboard.widgets[1].definition.widgets, 0, 7) :
-      widget.definition.time.live_span == "1m" && strcontains(widget.definition.requests[0].q, ".fill(null)")
+      for index in [0, 1, 3] :
+      local.customer_dashboard.widgets[1].definition.widgets[index].definition.time.live_span == "1m" &&
+      strcontains(local.customer_dashboard.widgets[1].definition.widgets[index].definition.requests[0].q, ".fill(null)")
     ])
     error_message = "Current business-state cards must use recent, uninterpolated data rather than historical samples or synthetic zeros."
+  }
+  assert {
+    condition = (
+      local.customer_dashboard.widgets[1].definition.widgets[2].definition.requests[0].q == "sum:demo.brokerage.simulator.switch_trades{env:$env.value,result:rejected_buying_power}.as_count()" &&
+      local.customer_dashboard.widgets[1].definition.widgets[2].definition.requests[0].aggregator == "sum" &&
+      !can(local.customer_dashboard.widgets[1].definition.widgets[2].definition.time)
+    )
+    error_message = "Observed automated switch-trade rejections must be summed across the selected period, separately from the current-state cards."
   }
 }
 

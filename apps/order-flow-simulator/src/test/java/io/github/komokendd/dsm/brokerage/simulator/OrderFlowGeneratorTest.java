@@ -29,6 +29,16 @@ class OrderFlowGeneratorTest {
             .collect(Collectors.toSet());
 
     @Test
+    void randomFlowLeavesTheRepresentativeAccountAvailableForExplicitDemoOrders() {
+        var generator = new OrderFlowGenerator(7, 1.0);
+        for (int i = 0; i < 2_000; i++) {
+            assertThat(generator.switchTrade(MarketView.fallback()).sell().accountId()).isNotEqualTo("A00500");
+            assertThat(generator.baseline(MarketView.fallback()).accountId()).isNotEqualTo("A00500");
+        }
+        assertThat(DemoAccounts.all()).anyMatch(account -> account.accountId().equals("A00500"));
+    }
+
+    @Test
     void baselineOrdersAreValidForEveryMarketCondition() {
         var generator = new OrderFlowGenerator(1, 0.1);
         for (MarketView market : markets()) {

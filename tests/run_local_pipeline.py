@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Opt-in local pipeline smoke test; see docs/local-pipeline-test.md."""
 import hashlib
+from decimal import Decimal
+import importlib.util
 import ipaddress
 import json
 import os
@@ -192,6 +194,10 @@ class PipelineHarness:
                     'SPRING_FLYWAY_ENABLED': 'false', 'BASELINE_PER_SECOND': '0',
                     'EXCHANGE_FULL_FILL_PROBABILITY': '1', 'EXCHANGE_RANDOM_WALK_PROBABILITY': '0',
                     'BROKERAGE_DEMO_OPERATOR_TOKEN_SHA256': hashlib.sha256(self.tokens['operator'].encode()).hexdigest()})
+        if service == 'buying-power-service':
+            # Give the isolated customer-story test an observable pending window
+            # even on slow CI hosts; deployed demo timing remains 2.5 seconds.
+            env['SLOW_REFLECTION_DELAY_MS'] = '15000'
         if service in INCOMING:
             env['BROKERAGE_DEMO_ALLOWED_SERVICE_TOKEN_SHA256'] = hashlib.sha256(self.tokens[INCOMING[service]].encode()).hexdigest()
         if service in OUTGOING:
@@ -223,6 +229,75 @@ class PipelineHarness:
             time.sleep(.5)
         raise HarnessError('Order downstream fanout did not complete within the test deadline')
 
+    def exercise_switch_trade(self):
+        """Run the same representative journey against the ten real applications."""
+        spec = importlib.util.spec_from_file_location('representative_story', ROOT / 'scripts/switch-trade-demo.py')
+        story = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(story)
+        before = self.expect('buying-power-service', '/internal/buying-power/accounts/' + story.ACCOUNT, 200)
+        state, posts = {}, []
+        state_path = self.output / 'representative-journey.json'
+
+        def save():
+            with open(state_path, 'w', opener=lambda path, flags: os.open(path, flags, 0o600)) as output:
+                json.dump(state, output)
+
+        def request(service, path, method='GET', body=None, headers=None):
+            if service == 'order-service' and path == '/orders' and method == 'POST':
+                posts.append((dict(body), dict(headers or {})))
+            return self.request(service, path, method=method, body=body, headers=headers)
+
+        journey = story.Journey(request, state, save=save, timeout=45)
+        self.expect('buying-power-service', '/internal/demo/delay', 200, method='POST', body={})
+        try:
+            initial = journey.start()
+            sale = initial['orders']['sale']['projection']
+            require(story.full_fill(sale), 'Representative sale was not fully observed')
+            first = state['firstBuy']
+            require(first['outcome'] == 'REJECTED_BUYING_POWER',
+                    'Delayed proceeds did not produce the expected definitive purchase rejection')
+            require(not story.reflected(sale), 'The sale reflection was not delayed at the impact observation')
+            count = len(posts)
+            journey.status()
+            require(len(posts) == count, 'Representative status submitted another order')
+            print('Representative sale confirmed -> delayed proceeds -> buy rejected PASS.', flush=True)
+        finally:
+            self.expect('buying-power-service', '/internal/demo/recover', 200, method='POST', body={})
+
+        sale = self.wait_for_order(state['sale']['orderId'], seconds=45)
+        recovered = journey.buy()
+        recovery = recovered['orders']['recoveryBuy']
+        require(recovery['orderId'] != state['firstBuy']['orderId'],
+                'Recovery reused the definitively rejected purchase identity')
+        bought = self.wait_for_order(recovery['orderId'], seconds=45)
+        require(sale['symbol'] != bought['symbol'], 'Representative purchase did not switch symbols')
+
+        # A replay may redeliver the same immutable event, but must not change
+        # cash, shares or the customer-visible order identity a second time.
+        sale_intent = state['sale']
+        replay = self.expect('order-service', '/orders', 202, method='POST', body=sale_intent['body'],
+                             headers={'Idempotency-Key': sale_intent['key']})
+        require(replay['orderId'] == sale_intent['orderId'], 'Representative replay changed sale identity')
+        count = len(posts)
+        journey.buy()
+        require(len(posts) == count, 'Repeated recovery buy submitted a second purchase')
+
+        after = self.expect('buying-power-service', '/internal/buying-power/accounts/' + story.ACCOUNT, 200)
+        amount = lambda order: sum((Decimal(str(row['price'])) * row['quantity']
+                                    for row in order['executions']), Decimal(0))
+        require(Decimal(str(after['cashBalanceJpy'])) == Decimal(str(before['cashBalanceJpy']))
+                + amount(sale) - amount(bought), 'Representative ledger cash does not match its executions')
+        require(Decimal(str(after['reservedAmountJpy'])) == 0
+                and Decimal(str(after['buyingPowerJpy'])) == Decimal(str(after['cashBalanceJpy'])),
+                'Representative completed orders left cash reserved')
+        expected = {row['symbol']: row['quantity'] for row in before['sellable']}
+        expected[sale['symbol']] -= sale['quantity']
+        expected[bought['symbol']] += bought['quantity']
+        require(all(row['quantity'] == expected[row['symbol']] and row['reservedQuantity'] == 0
+                    and row['sellableQuantity'] == row['quantity'] for row in after['sellable']),
+                'Representative ledger shares or reservations do not match its executions')
+        print('Representative recovery -> explicit new buy -> fanout, cash/shares and repeat safety PASS.', flush=True)
+
     def exercise(self):
         expect, wait_for_order = self.expect, self.wait_for_order
         for service in SERVICES:
@@ -245,6 +320,7 @@ class PipelineHarness:
                       headers={'Idempotency-Key': str(uuid.uuid4())})
         wait_for_order(sold['orderId'])
         print('SELL full fanout PASS.', flush=True)
+        self.exercise_switch_trade()
         expect('push-gateway-simulator', '/internal/demo/outage', 200, method='POST', body={})
         body['side'] = 'BUY'
         delayed = expect('order-service', '/orders', 202, method='POST', token='simulator', body=body,

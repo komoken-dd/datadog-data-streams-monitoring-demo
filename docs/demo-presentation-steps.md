@@ -1,6 +1,6 @@
 # Demo scenarios and presentation steps
 
-The primary story is **寄付き・相場急変時の処理滞留**. The audience sees
+The primary story is **売ったのに買えない：寄付き後の買付余力反映遅延**. The audience sees
 **注文・約定モニタリング**, an operational dashboard for the brokerage's on-call
 engineer. The presenter uses the **デモ操作** tab in the same dashboard.
 See the [Japanese dashboard guide](dashboard-guide.ja.md) for each section's
@@ -21,22 +21,64 @@ question, decision, and measurement boundary, and the
 5. Wait for fresh business snapshots, low pending counts and low pathway latency.
    Missing data is not zero. Do not present a stopped or uninstrumented pipeline
    as healthy simply because it has no errors.
+6. Keep one terminal beside the dashboard for representative account `A00500`.
+   Deploy application images built from the same revision as the CLI so this
+   seeded account is excluded from random traffic; use the runbook's
+   [self-built kind setup](demo-runbook.md#2-run-locally-with-kind) when
+   running source changes. Create a private journey
+   directory with `journey_dir="$(mktemp -d)"`; reuse its `journey.json` throughout
+   the presentation. Check the command in rehearsal against the actual environment;
+   existing balances and shares are preserved between runs.
+   Use only one active representative journey per namespace; all journey files
+   operate on the same account.
 
 ## Main demonstration: about eight minutes
 
 | Step | Operator action | Customer dashboard | Explanation |
 |---|---|---|---|
-| Normal state | 通常運転に戻す | Section 1: fresh snapshot, no sustained overdue work. Section 2: incoming flow and consumer progress | The question is whether confirmed executions reach downstream business processing promptly |
+| Normal state | 通常運転に戻す | Section 1: buying-power pending age/count and observed switch-trade rejections. Section 2: intake freshness and consumer progress | An investor wants to sell one stock and buy another with the proceeds |
 | Build backlog | 買付余力の反映遅延, then 寄付き集中 · 60秒 | Section 2: intake during pre-open, then a burst of executions | Pre-open unfilled orders are expected auction waiting, distinct from post-execution processing backlog |
-| Identify impact | After the auction, wait for metrics | Section 1: overdue buying-power reflections and oldest pending age. Section 2: compare recipients | Identify the affected business function before selecting a technical service |
+| Identify impact | After the auction has built buying-power backlog, run `scripts/switch-trade-demo kind start "${journey_dir}/journey.json"` while metrics arrive | Section 1: overdue reflections, oldest pending age and observed background switch-trade rejections. CLI: one confirmed sale and its rejected follow-up buy | The sale filled, but its proceeds have not reached buying power; show this customer's actual response |
 | Locate delay | No additional fault injection | Section 3: full pathway, its segments, APM handler time, final topic lag | The final queue can have zero lag while the information arriving there is already delayed upstream |
 | Investigate | Open a graph's trace/log link or DSM | Section 3 and order history in section 5 | Carry the affected time range and target service into detailed investigation |
-| Recover | 通常運転に戻す | Section 4: pending counts and oldest ages drain; newly received messages have low pathway latency | Prove recovery by processing the remaining work, preserving the data |
+| Recover | 通常運転に戻す, then `scripts/switch-trade-demo kind buy "${journey_dir}/journey.json"` | Section 4: pending work drains. CLI: sale reflection completes and an explicitly new purchase fills | Prove that this customer can trade again, preserving the earlier rejected order and all history |
 | Finish | 注文フロー停止 | Remaining accepted orders continue to complete | Conserve the admission budget between demonstrations |
 
 The opening auction occurs after 60 seconds of pre-open intake. The buying-power
 slowdown remains enabled until recovery even after intake returns to baseline.
 Collecting screenshots is additional to the presentation time.
+Keep these existing stages within approximately eight minutes: normal state one
+minute, backlog/impact two minutes, investigation three minutes, recovery/finish
+two minutes. The terminal replaces part of the impact/recovery explanation; it
+does not introduce a second scenario. This is a presentation budget, not a
+guaranteed runtime; rehearse once on the chosen environment.
+
+### Representative account commands
+
+`start` submits a real fictional sale, waits for its confirmed fills and attempts
+a purchase of another symbol whose amount requires those proceeds. `status` reads
+the same journey without submitting an order. After recovery, `buy` is an
+explicit new purchase permitted only after the previous purchase was definitively
+rejected and the sale reflection is observed.
+
+```bash
+scripts/switch-trade-demo kind status "${journey_dir}/journey.json"
+scripts/switch-trade-demo kind buy "${journey_dir}/journey.json"
+```
+
+Replace `kind` with `eks` and set `BROKERAGE_DEMO_EKS_CONTEXT` for EKS. Keep the
+same state file after a timeout or interrupted command: it preserves the original
+order identities for inquiry. Never create another journey to replace an uncertain
+order. The CLI does not inject faults, recover services, reset balances or promise
+a rejection: if the sale is already reflected, report what actually happened.
+Busy/depleted accounts or an unobserved outcome are reasons to investigate during
+rehearsal, rather than reset customer state during the presentation.
+
+The top-row rejection counter covers observed **background simulator** switch-trade
+attempts in the selected period; the representative CLI's order response is
+individual evidence and does not increment that simulator counter. Do not describe
+either value as a count of affected customers. The period's rejection count remains
+after recovery; current pending counts and the new purchase demonstrate recovery.
 
 ### What DSM adds in this demonstration
 
@@ -63,6 +105,10 @@ provider acceptance are distinct outcomes; notifications do not imply customer
 viewing. The five-second criterion is a demonstration value, not a financial
 industry standard or customer contractual SLO. Holdings completion is checked
 by smoke receipts; its consumer progress is shown in section 2.
+Report and notification pending cards are comparison evidence in section 2.
+Snapshot age measures successful reads of the projection database, not source
+event intake freshness. Check the order-inquiry consumer lag as well: executions
+not yet ingested are absent from its pending counts.
 
 ### Screenshot sequence for sales material
 
@@ -70,10 +116,12 @@ Capture the same execution session and preserve the affected time range when
 comparing charts:
 
 1. Normal: business-state cards, snapshot freshness and incoming flow.
-2. Impact: overdue work and its oldest age, alongside recipient progress.
+2. Impact: overdue work, oldest age and observed rejection count, alongside
+   recipient progress and the representative sale/buy response.
 3. Attribution: full pathway, delivery segments, handler time and final lag.
 4. Detailed investigation: responsible service's trace or logs.
-5. Recovery: pending work drains and new pathway samples return to low latency.
+5. Recovery: pending work drains, new pathway samples return to low latency and
+   the representative customer's explicit new purchase completes.
 
 The history list includes resolved work. It is not a live list of all pending
 executions. Order/account filters apply to that history, not aggregate metrics.

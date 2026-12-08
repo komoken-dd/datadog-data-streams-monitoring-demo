@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+source "$(cd "$(dirname "$0")" && pwd)/lib.sh"
+require_command kubectl
+require_command python3
+require_command curl
+
+target="${1:-}"
+action="${2:-}"
+case "${target}" in
+  kind) expected_context="kind-brokerage-demo" ;;
+  eks) require_nonempty BROKERAGE_DEMO_EKS_CONTEXT; expected_context="${BROKERAGE_DEMO_EKS_CONTEXT}" ;;
+  *) echo 'Usage: scripts/switch-trade-demo <kind|eks> <start|status|buy> [private-state-file]' >&2; exit 1 ;;
+esac
+case "${action}" in start|status|buy) ;; *) echo 'Expected start, status, or buy.' >&2; exit 1 ;; esac
+[[ $# -le 3 ]] || die 'Too many arguments.'
+require_exact_context "${expected_context}"
+# Refuse all occupied local endpoints before creating any forward. Otherwise an
+# unrelated healthy HTTP server could be mistaken for the selected cluster.
+python3 - <<'PREFLIGHT'
+import socket
+leases = []
+try:
+    for port in range(18090, 18094):
+        for family, host in ((socket.AF_INET, '127.0.0.1'), (socket.AF_INET6, '::1')):
+            lease = socket.socket(family, socket.SOCK_STREAM)
+            leases.append(lease)
+            if family == socket.AF_INET6:
+                lease.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+            try:
+                lease.bind((host, port))
+            except OSError:
+                raise SystemExit(f'Refusing occupied or unavailable local story port: {port}')
+finally:
+    for lease in leases:
+        lease.close()
+PREFLIGHT
+namespace_uid="$(kubectl --context "${expected_context}" -n "${BROKERAGE_NAMESPACE}" get namespace "${BROKERAGE_NAMESPACE}" -o jsonpath='{.metadata.uid}')"
+[[ -n "${namespace_uid}" ]] || die 'Cannot identify the target namespace.'
+export BROKERAGE_STORY_CONTEXT="${expected_context}"
+export BROKERAGE_STORY_NAMESPACE="${BROKERAGE_NAMESPACE}"
+export BROKERAGE_STORY_NAMESPACE_UID="${namespace_uid}"
+pids=()
+cleanup() {
+  for pid in "${pids[@]:-}"; do kill "${pid}" 2>/dev/null || true; done
+  if [[ -n "${forward_logs:-}" ]]; then rm -rf -- "${forward_logs}"; fi
+}
+trap cleanup EXIT
+forward_logs="$(mktemp -d "${TMPDIR:-/tmp}/brokerage-story-forwards.XXXXXX")"
+start_story_forward() {
+  local service="$1" port="$2" pid attempt
+  kubectl --context "${expected_context}" -n "${BROKERAGE_NAMESPACE}" port-forward \
+    "service/${service}" "${port}:8080" >"${forward_logs}/${service}.log" 2>&1 &
+  pid=$!
+  pids+=("${pid}")
+  for attempt in {1..30}; do
+    kill -0 "${pid}" 2>/dev/null || die "Port-forward for ${service} exited before readiness."
+    if curl --connect-timeout 1 --max-time 2 -fsS "http://127.0.0.1:${port}/actuator/health" >/dev/null 2>&1; then
+      kill -0 "${pid}" 2>/dev/null || die "Port-forward for ${service} exited during readiness."
+      return 0
+    fi
+    kill -0 "${pid}" 2>/dev/null || die "Port-forward for ${service} exited during readiness."
+    sleep 1
+  done
+  die "Port-forward for ${service} did not become ready."
+}
+for spec in order-service:18090 order-state-service:18091 buying-power-service:18092 exchange-gateway-simulator:18093; do
+  start_story_forward "${spec%:*}" "${spec#*:}"
+done
+if [[ -n "${BROKERAGE_DEMO_OPERATOR_TOKEN:-}" ]]; then
+  python3 "${PROJECT_ROOT}/scripts/switch-trade-demo.py" "${action}" "${3:-}"
+else
+  kubectl --context "${expected_context}" -n "${BROKERAGE_NAMESPACE}" get secret "${BROKERAGE_DEMO_API_SECRET_NAME:-brokerage-demo-api-auth}" -o json \
+    | python3 "${PROJECT_ROOT}/scripts/switch-trade-demo.py" "${action}" "${3:-}"
+fi
